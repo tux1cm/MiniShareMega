@@ -1,0 +1,10 @@
+{
+  "name": "MiniShare MEGA",
+  "short_name": "MiniShare",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#081324",
+  "theme_color": "#081324",
+  "icons": [{ "src": "./assets/minishare.png", "sizes": "256x256", "type": "image/png" }]
+}

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MiniShare Rust · MEGA kiểm chứng</title>
+  <link rel="stylesheet" href="./probe.css">
+</head>
+<body>
+<main>
+  <header><span class="tag">RUST / POC 0.1</span><h1>MiniShare × MEGA</h1>
+    <p>Trang kiểm chứng độc lập, không phải giao diện MiniShare mới. Không migration dữ liệu.</p></header>
+  <aside>Chưa nghiệm thu Desktop / Android / GitHub Pages. Thư viện Web: MEGAJS không chính thức.
+    Không có public link, không chuyển nội dung file qua backend Rust.</aside>
+  <section><h2>1. Backend Rust</h2>
+    <p id="backend-status" role="status">Đang kiểm tra…</p>
+    <label>Backend API URL<input id="api-url" type="url" placeholder="Để trống: backend local cùng origin"></label>
+    <label>Token API MiniShare (chỉ bộ nhớ tab)<input id="api-token" type="password" autocomplete="off"></label>
+    <button id="check-backend">Kiểm tra metadata backend</button>
+  </section>
+  <section><h2>2. Liên kết MEGA trên tab này</h2>
+    <p>Chỉ bộ nhớ: không lưu mật khẩu/session vào localStorage, sessionStorage hoặc gửi về backend.
+       Reload/đóng tab cần đăng nhập lại. Khôi phục session bên dưới chỉ kiểm tra trong bộ nhớ.</p>
+    <form id="login-form">
+      <label>Email MEGA<input id="email" type="email" autocomplete="username" required></label>
+      <label>Mật khẩu MEGA<input id="password" type="password" autocomplete="off" required></label>
+      <label>2FA nếu đã bật<input id="mfa" type="password" inputmode="numeric" autocomplete="off"></label>
+      <button id="login" type="submit">Đăng nhập MEGA</button>
+    </form>
+    <p id="mega-status" role="status">Chưa đăng nhập</p>
+    <button id="restore" disabled>Thử khôi phục session trong bộ nhớ</button>
+    <button id="logout" disabled>Đăng xuất MEGA</button>
+  </section>
+  <section><h2>3. Thư mục thử nghiệm</h2>
+    <p>Chọn cùng folder handle trên các client. Không tự chọn theo tên, không đụng file ngoài thư mục này.</p>
+    <label>Folder handle MEGA<input id="root-handle" autocomplete="off"></label>
+    <button id="bind-root" disabled>Dùng thư mục này</button>
+    <button id="create-root" disabled>Tạo thư mục PoC mới</button>
+    <p id="root-status">Chưa chọn thư mục</p>
+  </section>
+  <section><h2>4. Truyền riêng tư trực tiếp</h2>
+    <p>File thật do bạn chọn hoặc sinh file thử không chứa dữ liệu cá nhân. Upload có tác động thật lên MEGA.
+       Không có nút xóa remote trong PoC này.</p>
+    <label>Chọn file<input id="file" type="file" disabled></label>
+    <label>File thử<input id="test-size" type="number" value="1" min="1" max="1024"> MB</label>
+    <button id="generate" disabled>Sinh file thử và upload</button>
+    <button id="cancel" disabled>Hủy tác vụ hiện tại</button>
+    <progress id="progress" max="100" value="0"></progress>
+    <p id="transfer-status" role="status">Chưa truyền file</p>
+    <button id="refresh-files" disabled>Làm mới từ MEGA</button>
+    <ul id="files"></ul>
+  </section>
+  <section><h2>5. Journal metadata</h2>
+    <p>Chỉ lưu UUID, handle, tên, size, SHA-256 và trạng thái tại trình duyệt này để retry commit.
+      Không lưu key/session. Backend chưa cấu hình thì file vẫn trên MEGA, metadata sẽ hiện chờ.</p>
+    <button id="retry-metadata">Thử lại commit metadata</button>
+    <button id="export-report">Tải báo cáo không chứa session</button>
+    <ul id="journal"></ul>
+  </section>
+  <section><h2>Kết quả</h2><pre id="log" aria-live="polite">Không ghi thông tin đăng nhập hoặc raw error vào log.</pre></section>
+</main>
+<script type="module" src="./probe.js"></script>
+</body>
+</html>

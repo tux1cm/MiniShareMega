@@ -1,0 +1,14 @@
+# Active scope
+
+2026-12-09 — User decision:
+
+1. Finish and validate Desktop + Web first.
+2. Android/APK work is paused until Desktop/Web have the required features.
+3. Existing Android scaffolding is retained, but no APK build is part of this phase.
+4. No old Neon/Google file/chat data migration; no modifications to either old project.
+5. No claim of multi-device cloud readiness until a new Neon database and Rust HTTPS host
+   are configured and tested. Local SQLite is a development mode only.
+6. Desktop updates must overwrite `release/MiniShareMega.exe`; do not publish
+   `-next`, `-optimized`, or other alternate executable names. Stop the previous
+   instance before testing an update: single-instance activation otherwise shows
+   the old process even when a newly named executable was launched.

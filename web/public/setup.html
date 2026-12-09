@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniShare · Cấu hình lần đầu</title><link rel="stylesheet" href="./probe.css"></head>
+<body><main><header><span class="tag">MINISHARE / RUST</span><h1>Cấu hình một lần</h1>
+<p>Chỉ chủ ứng dụng làm bước này. Sau đó Web/điện thoại chỉ nhập mật khẩu MiniShare; Desktop nhớ quyền trên máy.</p></header>
+<aside>Backend Rust sẽ giữ session/key MEGA trong kho mã hóa riêng, không phải GitHub Pages.
+Client đã mở khóa nhận quyền MEGA ở runtime để truyền file trực tiếp. Quyền này có phạm vi tài khoản MEGA,
+không phải token giới hạn một thư mục; chỉ dùng ứng dụng trên thiết bị bạn tin cậy.</aside>
+<section><h2>1. Đặt mật khẩu MiniShare lần đầu</h2><label>Tự đặt mật khẩu mới (ít nhất 6 ký tự, không phải mật khẩu MEGA)<input id="app-password" type="password" autocomplete="new-password"></label></section>
+<section><h2>2. Liên kết MEGA</h2><form id="setup-form">
+<label>Email MEGA<input id="email" type="email" autocomplete="username" required></label>
+<label>Mật khẩu MEGA<input id="mega-password" type="password" autocomplete="off" required></label>
+<label>Mã 2FA (không bật thì để trống)<input id="mfa" type="password" autocomplete="off"></label>
+<label>Mã thư mục MEGA có sẵn (không phải tên; để trống để tạo mới)<input id="root" autocomplete="off"></label>
+<p>Mở thư mục trên MEGA và chép mã sau <code>/fm/</code> trong thanh địa chỉ. Mã phân biệt chữ hoa/thường; không cần tạo link chia sẻ.</p>
+<div id="folder-picker" hidden>
+<h3>Chọn thư mục trong tài khoản vừa đăng nhập</h3>
+<p>Danh sách chỉ đọc thư mục từ MEGA. Chọn thư mục sẽ không nhập dữ liệu cũ vào MiniShare.</p>
+<label>Thư mục Cloud Drive<select id="folder-select"></select></label>
+<button id="folder-confirm" type="button" disabled>Dùng thư mục đã chọn và lưu</button>
+<button id="folder-cancel" type="button">Hủy</button>
+</div>
+<button id="submit">Lưu cấu hình và mở MiniShare</button></form></section>
+<p id="status" role="status">Đang kiểm tra backend…</p><a href="./">Quay lại MiniShare</a></main>
+<script type="module" src="./setup.js"></script></body></html>

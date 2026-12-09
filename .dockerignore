@@ -1,0 +1,8 @@
+target
+desktop
+.state
+.env*
+web/node_modules
+.git
+release
+*.db*
