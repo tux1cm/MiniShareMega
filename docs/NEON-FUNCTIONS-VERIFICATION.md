@@ -25,13 +25,23 @@
 - GitHub Pages workflow builds the static UI against the function URL. The endpoint
   is public routing information, not a credential.
 
+## UI acceptance completed
+
+- Public Pages UI loaded, called setup status through exact-origin CORS, unlocked with
+  a temporary verification identity, showed all 5 ready files and Neon mode.
+- F5 retained the session and catalog. The temporary session was cleared and its
+  identity revoked; no token was printed or committed.
+- Final canonical Desktop rebuilt, migrated a loopback device credential only after
+  the same token proved the shared catalog, and auto-unlocked after a full restart.
+- GitHub Actions `Backend and Web checks` and `Deploy Web to GitHub Pages` passed.
+
 ## Remaining acceptance
 
-- Complete the public Pages UI login/upload/download-hash flow with user-owned test content.
+- Existing-password login and upload/download/hash through the public Pages UI.
 - Cross-device and separate-machine UI test using the same catalog and Chat.
 - Real multi-instance login-limit and transaction race tests on deployed Functions.
 - Large-file, weak-network and MEGA quota/revocation acceptance.
-- Desktop GUI upload/download/hash, F5/session continuity and auto-unlock final acceptance.
+- Desktop GUI upload/download/hash, lock/logout and destination-collision acceptance.
 
 Android/APK remains paused. Do not use either old Neon/Google project, do not migrate
 data and do not expose the master key, database URL or MEGA session in source, logs,

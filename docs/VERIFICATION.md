@@ -33,6 +33,10 @@ Builds and mocks do not constitute live MEGA/Neon acceptance.
 | Neon Functions deploy | `miniapi` deployed to project `MiniShareMega`, branch `production`; public HTTPS health/setup endpoints reachable |
 | Cloud API acceptance | Deployed function snapshot/grant matched the database in memory; Pages/Desktop CORS passed, unknown origin rejected, temporary token revoked |
 | Pages preparation | Static build, asset allowlist, CSP injection and Pages workflow prepared; repository Pages enabled for GitHub Actions |
+| Public Pages UI | `https://tux1cm.github.io/MiniShareMega/` loaded; setup-status CORS worked; temporary verification identity unlocked the UI, showed 5/5 ready files and Neon mode, then was revoked |
+| Pages F5 | Reload kept the session and catalog; temporary session was then cleared and its identity revoked |
+| Final Desktop build | Canonical `release/MiniShareMega.exe` rebuilt from final source; migrated a loopback device credential only after the same token proved the shared catalog |
+| Desktop restart | Full process stop/reopen auto-unlocked from Windows Credential Manager against the Functions API; 5/5 ready files and Neon mode shown |
 
 The deployed Functions API is now the public Web/Desktop metadata backend. The
 remaining acceptance work is the browser/Desktop GUI flow and real cross-device
@@ -54,7 +58,7 @@ transfer, not local backend equivalence.
 | Gate | State |
 |---|---|
 | New product setup and direct transfer | USER CONFIRMED SETUP + SMALL UPLOADS; download acceptance pending |
-| F5, lock/logout, device restart and automatic Desktop unlock | CONFIGURED; FINAL GUI ACCEPTANCE PENDING |
+| F5, Desktop restart and automatic unlock | PASSED SAME-MACHINE; lock/logout session acceptance pending |
 | Chat/copy/attach/delete and multiple tabs through UI | API TESTED; BROWSER UI ACCEPTANCE PENDING |
 | Desktop native upload/download/hash, cancel and destination collision | NOT ACCEPTED LIVE |
 | 10/100/500/1024 MiB; quota/VPN/session errors | NOT TESTED |
