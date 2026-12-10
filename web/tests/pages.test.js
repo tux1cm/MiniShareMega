@@ -24,6 +24,14 @@ test('Pages packages complete recovery module graph but not setup, probes, crede
     assert.equal(manifest.scope,'./');
   }finally{await rm(output,{recursive:true,force:true});}
 });
+test('Settings hide backend routing and keep Desktop notes out of the public bundle',async()=>{
+  const html=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
+  assert.match(html,/id="desktop-window-card"/);
+  assert.match(html,/id="close-to-tray"/);
+  assert.match(html,/id="desktop-note-card"/);
+  assert.match(html,/<textarea id="settings-note"[^>]*><\/textarea>/);
+  for(const removed of ['id="settings-api"','id="backend-mode"','id="set-backend"','id="login-backend"'])assert.equal(html.includes(removed),false);
+});
 test('Pages refuses unexpected leftover output files instead of publishing them',async()=>{
   const output=await mkdtemp(path.join(os.tmpdir(),'minishare-pages-test-'));
   try{

@@ -1,7 +1,6 @@
 import {API_BASE} from './config.js';
 import {MegaProvider,displayError,safeError} from './storage.js';
 import {PrivateCache} from './cache.js';
-import {apiBase} from './protocol.js';
 import {orderRecovered} from './recovery.js';
 
 const $=id=>document.getElementById(id),$$=selector=>[...document.querySelectorAll(selector)];
@@ -214,14 +213,16 @@ async function unlock(token){
   sessionStorage.setItem(SESSION,token);
   $('auth-modal').hidden=true;$('app-shell').hidden=false;$('app-shell').inert=false;$('mobile-nav').hidden=false;
   $('status-dot').classList.add('online');$('connection-label').textContent='Đã mở khóa';
-  $('mobile-status').textContent='MiniShare online';$('settings-api').textContent=state.api;
+  $('mobile-status').textContent='MiniShare online';
   $('mega-info').textContent=storageError?'MEGA chưa kết nối. Kiểm tra mạng hoặc liên kết lại.':'Đã liên kết MEGA; không cần đăng nhập MEGA khi sử dụng hằng ngày.';
-  const health=await api('/v1/health');$('backend-mode').textContent=health.mode==='neon-postgres'
-    ?'Neon PostgreSQL — dữ liệu dùng chung các thiết bị.':'ĐANG DÙNG SQLITE LOCAL — chưa phải dữ liệu Neon đa thiết bị.';
   renderFiles();renderChat();renderTasks();showPage(state.page);
   if(native){
     $('auth-title').textContent='Desktop';$('choose-download-folder').hidden=false;
-    const settings=await invoke('desktop_settings');$('download-folder').textContent=settings.download_dir;
+    $('desktop-window-card').hidden=false;$('desktop-note-card').hidden=false;
+    const settings=await invoke('desktop_settings');
+    $('download-folder').textContent=settings.download_dir;
+    $('close-to-tray').checked=settings.close_to_tray!==false;
+    $('settings-note').value=settings.note||'';$('note-status').textContent='';
   }
 }
 async function lock(revoke=true){
@@ -486,13 +487,6 @@ async function move(file){
   await refresh();
   await state.provider.backupRecord(fileById(file.id));
 }
-async function setBackend(){
-  const value=prompt('Địa chỉ backend Rust dùng chung các thiết bị (HTTPS; local được HTTP):',state.api);
-  if(value===null)return;const base=apiBase(value,API_BASE);
-  await lock();state.api=base;localStorage.setItem('minishare.mega.api',base);
-  if(native)await invoke('set_backend',{backend:base});
-  location.reload();
-}
 async function listDevices(){
   const {devices}=await api('/v1/devices');$('device-list').replaceChildren();
   for(const device of devices){
@@ -548,7 +542,17 @@ $('chat-messages').onclick=e=>{
 $('send-message').onclick=sendText;
 $('message-input').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText();}};
 $('preview-close').onclick=closePreview;$('disconnect').onclick=()=>lock().catch(e=>toast(errorText(e),true));
-$('set-backend').onclick=$('login-backend').onclick=()=>setBackend().catch(e=>toast(errorText(e),true));
+$('close-to-tray').onchange=async event=>{
+  const enabled=event.target.checked;
+  try{await invoke('set_close_to_tray',{enabled});toast(enabled?'Đã bật thu xuống khay khi đóng.':'Đã tắt; bấm X sẽ thoát MiniShare.');}
+  catch(error){event.target.checked=!enabled;toast(errorText(error),true);}
+};
+$('save-note').onclick=async()=>{
+  $('save-note').disabled=true;
+  try{const settings=await invoke('set_settings_note',{note:$('settings-note').value});$('settings-note').value=settings.note;$('note-status').textContent='Đã lưu trên máy này.';}
+  catch(error){toast(errorText(error),true);}
+  finally{$('save-note').disabled=false;}
+};
 $('relink-mega').onclick=()=>{location.assign('./relink.html');};
 $('retry-tasks').onclick=()=>retryTasks().catch(e=>toast(errorText(e),true));
 $('refresh-devices').onclick=()=>listDevices().catch(e=>toast(errorText(e),true));
@@ -589,7 +593,7 @@ async function start(){
   if(native){
     const platform=await invoke('client_platform').catch(()=>'desktop');
     native=platform==='desktop';mobile=platform==='mobile';
-    if(native){$('auth-title').textContent='Desktop';$('login-backend').hidden=false;}
+    if(native)$('auth-title').textContent='Desktop';
   }
   if(native){
     let credential=await invoke('load_device').catch(()=>null);
@@ -601,7 +605,7 @@ async function start(){
     const setup=await api('/v1/setup/status',{token:''});$('setup-hint').hidden=setup.configured;
     const saved=sessionStorage.getItem(SESSION);
     if(saved){try{await unlock(saved);}catch{await lock(false);}}
-  }catch(e){$('auth-error').textContent=errorText(e);$('auth-error').hidden=false;$('login-backend').hidden=false;}
+  }catch(e){$('auth-error').textContent=errorText(e);$('auth-error').hidden=false;}
 }
 start();
 if('serviceWorker' in navigator&&!native)navigator.serviceWorker.register('./sw.js').catch(()=>{});

@@ -121,7 +121,7 @@ npm ci --ignore-scripts
 ```
 
 App ID mới: `com.minishare.mega`, không cài đè Neon/Google.
-Chọn **cùng backend HTTPS** như Desktop/Web bằng nút “Địa chỉ backend” tại màn hình khóa.
+Bản Android dùng **cùng backend HTTPS** như Desktop/Web; endpoint nằm trong cấu hình build, không hiện địa chỉ ở màn hình khóa.
 Android không chạy server/database riêng, không ghi nhớ quyền mở tự động như Desktop.
 
 Plugin Android dùng MediaStore `Downloads/MiniShare`, file `IS_PENDING` đến khi hash hợp lệ,

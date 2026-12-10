@@ -14,10 +14,17 @@ type Result<T> = std::result::Result<T, String>;
 // Public API endpoint. This is routing information, never a credential.
 const PRODUCTION_BACKEND: &str =
     "https://br-cool-cloud-bihcb3r4-miniapi.compute.c-5.ap-southeast-1.aws.neon.tech";
+fn default_true() -> bool {
+    true
+}
 #[derive(Clone, Serialize, Deserialize)]
 struct Settings {
     backend: String,
     download_dir: String,
+    #[serde(default = "default_true")]
+    close_to_tray: bool,
+    #[serde(default)]
+    note: String,
 }
 #[derive(Clone, Serialize, Deserialize)]
 struct Source {
@@ -140,6 +147,19 @@ fn set_backend(d: State<Desktop>, backend: String) -> Result<()> {
     d.settings.lock().map_err(err)?.backend = normalize_backend(&backend)?;
     save_settings(&d)?;
     Ok(())
+}
+#[tauri::command]
+fn set_close_to_tray(d: State<Desktop>, enabled: bool) -> Result<Settings> {
+    d.settings.lock().map_err(err)?.close_to_tray = enabled;
+    save_settings(&d)
+}
+#[tauri::command]
+fn set_settings_note(d: State<Desktop>, note: String) -> Result<Settings> {
+    if note.chars().count() > 4000 {
+        return Err("Ghi chú tối đa 4000 ký tự.".into());
+    }
+    d.settings.lock().map_err(err)?.note = note;
+    save_settings(&d)
 }
 #[tauri::command]
 async fn choose_download_dir(app: tauri::AppHandle) -> Result<Settings> {
@@ -435,6 +455,8 @@ pub fn run() {
                     Settings {
                         backend: PRODUCTION_BACKEND.into(),
                         download_dir: download.to_string_lossy().into(),
+                        close_to_tray: true,
+                        note: String::new(),
                     }
                 };
                 let crypto = Crypto::load(&token_hash(&format!("desktop:{}", home.display())))
@@ -521,6 +543,8 @@ pub fn run() {
             save_device,
             forget_device,
             set_backend,
+            set_close_to_tray,
+            set_settings_note,
             choose_download_dir,
             source_pick,
             source_info,
@@ -534,8 +558,19 @@ pub fn run() {
         .on_window_event(|window, event| {
             #[cfg(not(mobile))]
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
+                let close_to_tray = window
+                    .app_handle()
+                    .state::<Desktop>()
+                    .settings
+                    .lock()
+                    .map(|settings| settings.close_to_tray)
+                    .unwrap_or(true);
+                if close_to_tray {
+                    api.prevent_close();
+                    let _ = window.hide();
+                } else {
+                    window.app_handle().exit(0);
+                }
             }
         })
         .run(tauri::generate_context!())
@@ -567,5 +602,14 @@ mod tests {
             normalize_backend(PRODUCTION_BACKEND).unwrap(),
             PRODUCTION_BACKEND
         );
+    }
+    #[test]
+    fn settings_defaults_keep_tray_behavior_and_empty_note() {
+        let settings: Settings = serde_json::from_str(
+            r#"{"backend":"https://api.example","download_dir":"C:\\Downloads"}"#,
+        )
+        .unwrap();
+        assert!(settings.close_to_tray);
+        assert!(settings.note.is_empty());
     }
 }
