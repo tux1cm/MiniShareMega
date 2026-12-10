@@ -102,7 +102,8 @@ Master key nằm trong Windows Credential Manager. Catalog, Chat, vault và even
   Chỉ chạy backend local khi `settings.json` được chủ động đặt `http://localhost:8788` và
   chưa có service nghe trên port đó.
 - Desktop settings có chọn thư mục download, device enrollment, queue nguồn file mã hóa,
-  single-instance và tray. Đóng cửa sổ ẩn xuống tray; menu tray có “Thoát hoàn toàn”.
+  single-instance, ghi chú lưu trên máy và tùy chọn “Thu xuống khay khi bấm X”.
+  Menu tray có “Mở MiniShare” và “Thoát hoàn toàn”; địa chỉ backend không hiện trong UI.
 - File download được kiểm hash trước công bố, `.part` không ghi đè file đích có sẵn.
 - Backend/data không nằm chung executable; không copy vault/credential sang máy khác.
 

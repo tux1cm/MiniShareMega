@@ -11,10 +11,10 @@ Builds and mocks do not constitute live MEGA/Neon acceptance.
 | Test content integrity | `1786e74921dd6992b7905ca648ece1c1bfa876ad04f93ac2150bdd6a9c76fadb` |
 | Rust release tests | Latest rerun: 11 passed (2 crypto + 9 real SQLite/backend tests), including encrypted persistence, concurrency, idempotency, deletion cascade and Windows SQLite URL regression |
 | Rust lint | `cargo clippy --all-targets -- -D warnings` passed after origin-guard cleanup |
-| Web checks | `npm run check`: 43 passed; includes recovery metadata allowlist/binding/ordering, automatic reconciliation, legacy backfill, unfinished-upload exclusion, real-MEGAJS encrypted attribute serialization and shared Desktop/Web backend routing |
+| Web checks | `npm run check`: 44 passed; includes recovery metadata allowlist/binding/ordering, automatic reconciliation, legacy backfill, unfinished-upload exclusion, real-MEGAJS encrypted attribute serialization, shared Desktop/Web backend routing and private settings defaults |
 | Multi-client journal | Concurrent first-use keys/writes, stale unchanged task preservation, snapshot/serialized saves, operation identity and ciphertext/nonextractable key tests passed with fake IndexedDB; Web Locks exclusivity modeled |
 | Dependency audit | Latest npm install reported 0 vulnerabilities; not a cryptographic audit |
-| Windows dev build/tests | Previous dev build passed; latest `cargo test --manifest-path desktop/Cargo.toml` passed 1 unit test (filename/backend URL validation); not GUI/native transfer acceptance |
+| Windows dev build/tests | Previous dev build passed; latest `cargo test --manifest-path desktop/Cargo.toml` passed 2 unit tests (filename/backend URL validation and backward-compatible settings defaults); not GUI/native transfer acceptance |
 | Backend disk startup | Real Windows local SQLite server started on port 8788; `/v1/setup/status` returned `configured:false`, `mode:local-sqlite` |
 | Product lock UI | Internal browser: app shell hidden/inert before unlock, setup hint visible; setup page opens |
 | Offline lock regression | Actual lock function tested with stalled logout: private content hidden, runtime access cleared before network response |
@@ -37,6 +37,8 @@ Builds and mocks do not constitute live MEGA/Neon acceptance.
 | Pages F5 | Reload kept the session and catalog; temporary session was then cleared and its identity revoked |
 | Final Desktop build | Canonical `release/MiniShareMega.exe` rebuilt from final source; migrated a loopback device credential only after the same token proved the shared catalog |
 | Desktop restart | Full process stop/reopen auto-unlocked from Windows Credential Manager against the Functions API; 5/5 ready files and Neon mode shown |
+| Desktop settings UI | Resized at 1150/820/700 px without horizontal overflow; backend address/button removed; close-to-tray checkbox persisted, X hid the window, relaunch restored it, disabling the option exited the process; local note saved and reloaded |
+| Web settings UI | Deployed Pages showed 5 files, no backend address/button, Desktop-only tray/note cards hidden and no horizontal overflow; temporary identity removed after the check |
 
 The deployed Functions API is now the public Web/Desktop metadata backend. The
 remaining acceptance work is the browser/Desktop GUI flow and real cross-device
