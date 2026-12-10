@@ -39,7 +39,7 @@ Builds and mocks do not constitute live MEGA/Neon acceptance.
 | Desktop restart | Full process stop/reopen auto-unlocked from Windows Credential Manager against the Functions API; 5/5 ready files and Neon mode shown |
 | Desktop settings UI | Resized at 1150/820/700 px without horizontal overflow; backend address/button removed; close-to-tray checkbox persisted, X hid the window, relaunch restored it, disabling the option exited the process; local note saved and reloaded |
 | Web settings UI | Deployed Pages showed 5 files, no backend address/button, Desktop-only tray/note cards hidden and no horizontal overflow; temporary identity removed after the check |
-| Route M logo | Vector source kept at `design/minishare-logo.svg`; Web uses 512 px PNG plus 16/24/32/48/64/128/256 px ICO, Desktop embeds the same ICO; rendered login/sidebar and extracted EXE icon matched the new mark |
+| Route M logo | Vector source kept at `design/minishare-logo.svg`; Web uses 512 px PNG plus 16/24/32/48/64/128/256 px ICO, Desktop embeds the same ICO; deployed Pages PNG/ICO hashes matched local, and rendered login plus runtime window/tray icon showed the new mark |
 
 The deployed Functions API is now the public Web/Desktop metadata backend. The
 remaining acceptance work is the browser/Desktop GUI flow and real cross-device
