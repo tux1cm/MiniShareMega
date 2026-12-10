@@ -12,3 +12,7 @@
    `-next`, `-optimized`, or other alternate executable names. Stop the previous
    instance before testing an update: single-instance activation otherwise shows
    the old process even when a newly named executable was launched.
+7. Final backend choice: JS/TS on Neon Functions, not Rust hosting. Desktop stays
+   Rust/Tauri. Preserve the existing MiniShareMega Neon schema, vault key and data.
+   Keep old Rust backend code for compatibility/rollback; do not alter either old
+   Neon/Google project or create paid hosting/Workers.

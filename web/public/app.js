@@ -569,6 +569,22 @@ window.addEventListener('paste',e=>{if(!state.token)return;const files=[...e.cli
 window.addEventListener('beforeunload',e=>{if(state.transferring){e.preventDefault();e.returnValue='';}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.token&&!state.transferring)refresh().catch(()=>{});});
 
+async function migrateLegacyDevice(credential){
+  // Move an existing loopback Desktop credential to the shared API only after the
+  // same token proves it belongs to the same catalog. SQLite-only or unrelated
+  // backends fail this check and stay untouched.
+  if(!native||!credential?.token||!credential.backend||credential.backend===API_BASE)return credential;
+  let legacy;try{legacy=new URL(credential.backend);}catch{return credential;}
+  if(!['localhost','127.0.0.1','[::1]'].includes(legacy.hostname))return credential;
+  try{
+    const response=await fetch(API_BASE+'/v1/snapshot',{headers:{Authorization:`Bearer ${credential.token}`},
+      credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(8000)});
+    if(!response.ok)return credential;
+    await invoke('set_backend',{backend:API_BASE});
+    await invoke('save_device',{backend:API_BASE,token:credential.token});
+    return {...credential,backend:API_BASE};
+  }catch{return credential;}
+}
 async function start(){
   if(native){
     const platform=await invoke('client_platform').catch(()=>'desktop');
@@ -576,7 +592,8 @@ async function start(){
     if(native){$('auth-title').textContent='Desktop';$('login-backend').hidden=false;}
   }
   if(native){
-    const credential=await invoke('load_device').catch(()=>null);
+    let credential=await invoke('load_device').catch(()=>null);
+    if(credential)credential=await migrateLegacyDevice(credential);
     if(credential?.backend){state.api=credential.backend;localStorage.setItem('minishare.mega.api',state.api);}
     if(credential?.token){try{await unlock(credential.token);return;}catch{await lock(false);}}
   }

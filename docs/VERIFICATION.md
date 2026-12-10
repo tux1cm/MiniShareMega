@@ -1,7 +1,7 @@
 # Verification ledger
 
-Updated 2026-12-09. Active scope: **Desktop + Web first**; Android/APK paused.
-Builds, SQLite tests and mocks do not constitute live MEGA/Neon acceptance.
+Updated 2026-12-10. Active scope: **Desktop + Web first**; Android/APK paused.
+Builds and mocks do not constitute live MEGA/Neon acceptance.
 
 ## Verified
 
@@ -11,7 +11,7 @@ Builds, SQLite tests and mocks do not constitute live MEGA/Neon acceptance.
 | Test content integrity | `1786e74921dd6992b7905ca648ece1c1bfa876ad04f93ac2150bdd6a9c76fadb` |
 | Rust release tests | Latest rerun: 11 passed (2 crypto + 9 real SQLite/backend tests), including encrypted persistence, concurrency, idempotency, deletion cascade and Windows SQLite URL regression |
 | Rust lint | `cargo clippy --all-targets -- -D warnings` passed after origin-guard cleanup |
-| Web checks | `npm run check`: 38 passed; includes recovery metadata allowlist/binding/ordering, automatic reconciliation, legacy backfill, unfinished-upload exclusion and real-MEGAJS encrypted attribute serialization |
+| Web checks | `npm run check`: 43 passed; includes recovery metadata allowlist/binding/ordering, automatic reconciliation, legacy backfill, unfinished-upload exclusion, real-MEGAJS encrypted attribute serialization and shared Desktop/Web backend routing |
 | Multi-client journal | Concurrent first-use keys/writes, stale unchanged task preservation, snapshot/serialized saves, operation identity and ciphertext/nonextractable key tests passed with fake IndexedDB; Web Locks exclusivity modeled |
 | Dependency audit | Latest npm install reported 0 vulnerabilities; not a cryptographic audit |
 | Windows dev build/tests | Previous dev build passed; latest `cargo test --manifest-path desktop/Cargo.toml` passed 1 unit test (filename/backend URL validation); not GUI/native transfer acceptance |
@@ -27,11 +27,16 @@ Builds, SQLite tests and mocks do not constitute live MEGA/Neon acceptance.
 | Auto-recovery implementation | Managed node attributes carry recovery metadata; startup/manual refresh restores missing records only. Current local catalog backfills its legacy test files without reupload. Live acceptance pending updated backend |
 | Recovery deployment | Backend rebuilt with verified-completion guard confirmed in served assets. Local page opened for one-time legacy metadata backfill; end-to-end Neon restore pending |
 | Neon launcher restart | Fixed trailing newline in DPAPI ciphertext read; synthetic Windows DPAPI round-trip regression passed. No credentials printed |
+| JS/TS Neon backend | 13 backend tests passed with real PostgreSQL grammar (PGlite), including login, enrollment, Chat, cursor, idempotency and two-phase deletion |
+| Existing vault compatibility | Private Windows bridge decrypted the actual MiniShareMega vault and all 5 existing catalog files without schema changes |
+| Node API equivalence | Local Node API snapshot, grant and recent Chat matched the Rust API on 8789; Desktop origin and file-proxy 404 checked |
+| Neon Functions deploy | `miniapi` deployed to project `MiniShareMega`, branch `production`; public HTTPS health/setup endpoints reachable |
+| Cloud API acceptance | Deployed function snapshot/grant matched the database in memory; Pages/Desktop CORS passed, unknown origin rejected, temporary token revoked |
+| Pages preparation | Static build, asset allowlist, CSP injection and Pages workflow prepared; repository Pages enabled for GitHub Actions |
 
-The PoC transfer is **not** an authenticated test of the new product catalog,
-Desktop IO, or Neon. Backend release rebuilt after frontend edits and restarted
-on port 8788; setup status remains unconfigured. Browser acceptance of the rebuilt
-assets and a fresh Desktop executable build remain pending.
+The deployed Functions API is now the public Web/Desktop metadata backend. The
+remaining acceptance work is the browser/Desktop GUI flow and real cross-device
+transfer, not local backend equivalence.
 
 ## Implemented, not yet accepted live
 
@@ -40,34 +45,35 @@ assets and a fresh Desktop executable build remain pending.
   catalog-only rename/move, Chat pagination/attachments and two-phase file deletion.
 - Desktop source chunking, download-folder selection, checked `.part` publication,
   tray and single-instance behavior.
-- PostgreSQL backend path and static Web packaging with configured HTTPS backend.
+- JS/TS Neon Functions backend, Neon PostgreSQL path and static Pages packaging.
+- Desktop default routing to the shared Functions API, with a guarded one-time
+  migration only when an old loopback device token proves the same catalog.
 
 ## Remaining gates
 
 | Gate | State |
 |---|---|
 | New product setup and direct transfer | USER CONFIRMED SETUP + SMALL UPLOADS; download acceptance pending |
-| F5, lock/logout, device restart and automatic Desktop unlock | NOT ACCEPTED LIVE |
-| Chat/copy/attach/delete and multiple tabs through UI | NOT ACCEPTED LIVE |
+| F5, lock/logout, device restart and automatic Desktop unlock | CONFIGURED; FINAL GUI ACCEPTANCE PENDING |
+| Chat/copy/attach/delete and multiple tabs through UI | API TESTED; BROWSER UI ACCEPTANCE PENDING |
 | Desktop native upload/download/hash, cancel and destination collision | NOT ACCEPTED LIVE |
 | 10/100/500/1024 MiB; quota/VPN/session errors | NOT TESTED |
 | Crash/cancel at 10/50/99%, transfer/commit races | NOT TESTED LIVE |
-| New Neon database and real PostgreSQL transaction tests | CONNECTED + INITIALIZED; full PostgreSQL concurrency suite not run |
-| HTTPS Rust host, GitHub Pages CORS, separate-machine sharing | NOT CONFIGURED / NOT TESTED |
+| New Neon database and real PostgreSQL transaction tests | PGlite SUITE PASSED; REAL MULTI-INSTANCE RACE PENDING |
+| GitHub Pages CORS and public Functions API | DEPLOYED + API ACCEPTED; PUBLIC UI TRANSFER PENDING |
+| Separate-machine catalog/Chat sharing | NOT TESTED |
 | MEGA 2FA and long-lived/revoked grant behavior | NOT ACCEPTED LIVE |
 | MEGA developer/API approval under applicable terms | USER ACTION REQUIRED |
 | Android build/device/background | PAUSED, NOT ACCEPTED |
 
 ## Next acceptance sequence
 
-1. Rebuild embedded backend/Desktop after frontend edits.
-2. User enters a new MiniShare password and links MEGA through local setup UI.
-   Do not inspect/export credentials or raw grant responses.
-3. Exercise synthetic transfers and hash checks in product Web and Desktop.
-4. Check journal recovery, F5, device reopen, lock, folders, Chat and delete semantics.
-   Destructive tests operate only on explicitly created test content.
-5. After authorization, configure a **new** Neon database and HTTPS host, then test
-   shared data from separate clients. Do not migrate or alter either old project.
+1. Build the final Desktop executable and confirm it defaults to the Functions API.
+2. Open the public Pages UI, unlock with the existing password and confirm the 5-file catalog.
+3. Exercise upload/download/hash, F5, Chat and one deletion flow on explicitly created test content.
+4. Reopen Desktop, confirm device auto-unlock and the same catalog.
+5. Repeat from a second machine without copying local credentials.
+6. Do not migrate or alter either old Neon/Google project.
 
 ## Known limits
 

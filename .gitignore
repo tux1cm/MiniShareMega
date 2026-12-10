@@ -17,3 +17,5 @@
 /release/
 *.dpapi
 *.enc
+/node_modules/
+/.neon

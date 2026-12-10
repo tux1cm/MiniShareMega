@@ -11,6 +11,9 @@ use tauri::{Manager, State};
 use uuid::Uuid;
 
 type Result<T> = std::result::Result<T, String>;
+// Public API endpoint. This is routing information, never a credential.
+const PRODUCTION_BACKEND: &str =
+    "https://br-cool-cloud-bihcb3r4-miniapi.compute.c-5.ap-southeast-1.aws.neon.tech";
 #[derive(Clone, Serialize, Deserialize)]
 struct Settings {
     backend: String,
@@ -430,7 +433,7 @@ pub fn run() {
                 } else {
                     let download = app.path().download_dir()?;
                     Settings {
-                        backend: "http://localhost:8788".into(),
+                        backend: PRODUCTION_BACKEND.into(),
                         download_dir: download.to_string_lossy().into(),
                     }
                 };
@@ -559,6 +562,10 @@ mod tests {
         assert_eq!(
             normalize_backend("https://api.example/").unwrap(),
             "https://api.example"
+        );
+        assert_eq!(
+            normalize_backend(PRODUCTION_BACKEND).unwrap(),
+            PRODUCTION_BACKEND
         );
     }
 }

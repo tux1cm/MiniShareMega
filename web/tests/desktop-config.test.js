@@ -9,5 +9,20 @@ test('Desktop CSP permits both SQLite and Neon loopback backends without wildcar
     assert.ok(origins.has(`http://localhost:${port}`));
     assert.ok(origins.has(`http://127.0.0.1:${port}`));
   }
+  assert.ok(origins.has('https:'));
   assert.equal(origins.has('*'),false);
+});
+test('Desktop and Web use the same public HTTPS backend',async()=>{
+  const config=await readFile(new URL('../public/config.js',import.meta.url),'utf8');
+  const rust=await readFile(new URL('../../desktop/src/lib.rs',import.meta.url),'utf8');
+  const desktop=config.match(/tauri\.localhost'[\s\S]*?\?\s*'([^']+)'/)?.[1];
+  const constant=rust.match(/const PRODUCTION_BACKEND[^"]+"([^"]+)"/)?.[1];
+  assert.ok(desktop&&constant);
+  assert.equal(desktop,constant);
+  const url=new URL(desktop);
+  assert.equal(url.protocol,'https:');
+  assert.equal(url.username,'');
+  assert.equal(url.password,'');
+  assert.equal(url.search,'');
+  assert.equal(url.hash,'');
 });

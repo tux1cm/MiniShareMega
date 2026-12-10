@@ -1,0 +1,38 @@
+# Neon Functions rewrite — verification
+
+## Completed
+
+- Same `/v1` contract for Web and Rust Desktop: login, logout, enrollment/devices,
+  MEGA grant/relink, snapshot/delta, folders/rename/move, Chat pagination and deletion.
+- Existing `ms_mega_*` schema retained; no destructive migration or vault reset.
+- AES-256-GCM `v1.<base64 nonce>.<base64 ciphertext+tag>`, context AAD,
+  token SHA-256 and PBKDF2-HMAC-SHA256/600000 remain compatible with Rust data.
+- 13 backend tests passed against PostgreSQL/PGlite plus crypto fixtures.
+- 43 Web tests and 1 Desktop unit test passed after the final Desktop routing patch;
+  11 Rust release tests also passed.
+- Windows private bridge verified against the actual MiniShareMega Neon database:
+  configured vault and all 5 existing files decrypted; no schema changes.
+- Local Node HTTP on 8790 compared to the Rust API on 8789:
+  snapshot, runtime grant and recent Chat matched in memory; Desktop origin accepted;
+  file proxy 404; temporary verification credential revoked afterward.
+- Neon Functions deployed to project `MiniShareMega` (Singapore, free plan),
+  branch `production`, function `miniapi`.
+- Cloud verification against the deployed HTTPS function:
+  database snapshot and grant equivalent, GitHub Pages origin CORS accepted,
+  Desktop origin accepted, unknown origin rejected, file proxy absent and temporary
+  token revoked. No secret was printed or committed.
+- Production npm dependencies: audit reported 0 vulnerabilities at check time.
+- GitHub Pages workflow builds the static UI against the function URL. The endpoint
+  is public routing information, not a credential.
+
+## Remaining acceptance
+
+- Complete the public Pages UI login/upload/download-hash flow with user-owned test content.
+- Cross-device and separate-machine UI test using the same catalog and Chat.
+- Real multi-instance login-limit and transaction race tests on deployed Functions.
+- Large-file, weak-network and MEGA quota/revocation acceptance.
+- Desktop GUI upload/download/hash, F5/session continuity and auto-unlock final acceptance.
+
+Android/APK remains paused. Do not use either old Neon/Google project, do not migrate
+data and do not expose the master key, database URL or MEGA session in source, logs,
+chat, repository files or browser bundles.

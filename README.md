@@ -1,19 +1,53 @@
 # MiniShareMega
 
-Backend Rust + Web dùng lại bố cục MiniShare Neon + Desktop Rust/Tauri + Android/Tauri.
+Backend **JS/TS trên Neon Functions (Node 24)** + Web dùng bố cục MiniShare Neon +
+Desktop **Rust/Tauri**. Android/APK tạm dừng.
 **Không migration dữ liệu; không sửa hai dự án Neon/Google.**
+
+## Kiến trúc đã chốt
+
+- GitHub Pages: giao diện Web.
+- Neon Functions: đăng nhập, Chat, catalog, cấp MEGA runtime grant.
+- Neon PostgreSQL: giữ nguyên schema và dữ liệu MiniShareMega mới.
+- MEGA: nội dung file truyền trực tiếp với thiết bị.
+- Desktop vẫn Rust/Tauri; gọi cùng API Neon Functions, giữ credential trong Windows Credential Manager.
+- **Không cần Render, VPS hoặc Worker.** Source backend Rust cũ giữ để rollback/thử tương thích,
+  không phải yêu cầu host của kiến trúc mới.
+
+Backend mới ở `backend/`, policy deploy là `neon.ts`. Crypto tương thích envelope AES-GCM `v1`
+và PBKDF2 của bản Rust; không tạo master key mới khi dùng database hiện có.
+`npm run check` ở root chạy tests backend bằng PostgreSQL/PGlite; không cần secret để chạy tests.
+`start-neon-functions.ps1 -VerifyOnly` đọc thử database hiện có mà không in dữ liệu/secret;
+`-VerifyApi -VerifyUrl <https://...>` đối chiếu API cloud với database trong bộ nhớ bằng một
+credential thử tạm rồi thu hồi. Quy trình deploy: `docs/WEB-DEPLOYMENT.md`.
+
+## Đã triển khai
+
+| Thành phần | Địa chỉ / trạng thái |
+|---|---|
+| Web | `https://tux1cm.github.io/MiniShareMega/` |
+| Neon Functions API | `https://br-cool-cloud-bihcb3r4-miniapi.compute.c-5.ap-southeast-1.aws.neon.tech` |
+| Database | Project **MiniShareMega**, branch `production`, schema/vault hiện có |
+| Desktop | Rust/Tauri; mặc định gọi API Functions, credential trong Windows Credential Manager |
+| MEGA | Nội dung file đi trực tiếp giữa thiết bị và MEGA |
+| Android/APK | Tạm dừng |
+
+Các phần Rust/local bên dưới mô tả công cụ tương thích/rollback, không phải backend public
+của Web. Không có Render, VPS hoặc file proxy.
 
 ## Trạng thái: đang hoàn thiện và nghiệm thu
 
 - Ưu tiên hiện tại: hoàn thiện **Desktop + Web**; Android/APK tạm dừng theo yêu cầu.
 
-- Đã kiểm chứng Web local: login MEGA, tạo folder thử, upload 1 MiB trong 2,91s,
+- API Neon Functions đã deploy và đọc đúng vault + 5 file hiện có; kiểm tra CORS cho
+  `https://tux1cm.github.io`, Desktop origin, chặn origin lạ, không có file proxy.
+- Test hiện tại: backend 13/13, Rust release 11/11, Web 43/43, Desktop unit 1/1.
+- Web đã kiểm chứng local: login MEGA, tạo folder thử, upload 1 MiB trong 2,91s,
   download trong 3,54s và SHA-256 khớp nguồn. Không proxy nội dung qua Rust/Neon.
-- Đó là PoC riêng, KHÔNG chứng minh Neon/đa thiết bị/file lớn/Android đã PASS.
-- API/catalog mới đang thử bằng SQLite local thật. Màn hình luôn ghi rõ `local-sqlite`.
-- Đã nối project Neon mới qua backend local port 8789; chưa deploy host Rust hoặc publish GitHub Pages.
-- Xem `docs/VERIFICATION.md` và `docs/SECURITY.md` để biết chính xác phần đã/chưa đạt.
-- Triển khai Web: `docs/WEB-DEPLOYMENT.md`. Workflow Pages chờ URL backend HTTPS công khai.
+- Đó là PoC riêng; chưa chứng minh file lớn, mạng yếu, Android hoặc mọi đường dẫn đã PASS.
+- Desktop mặc định dùng API Functions. Bản cũ còn trỏ `localhost` sẽ chỉ tự chuyển khi
+  credential cũ chứng minh được cùng catalog; nếu không, giữ nguyên để tránh mất dữ liệu.
+- Xem `docs/VERIFICATION.md`, `docs/SECURITY.md` và `docs/NEON-FUNCTIONS-VERIFICATION.md`.
 
 ## Cách dùng mục tiêu
 
@@ -64,8 +98,9 @@ Master key nằm trong Windows Credential Manager. Catalog, Chat, vault và even
 ```
 
 - `release/MiniShareBackend.exe`: backend độc lập, embed Web static.
-- `release/MiniShareMega.exe`: Desktop Rust/Tauri, embed UI; chạy backend local nếu dùng URL local
-  và chưa có service nghe trên port 8788. Nếu dùng cloud, cấu hình cùng URL backend cloud.
+- `release/MiniShareMega.exe`: Desktop Rust/Tauri, embed UI; mặc định gọi Neon Functions.
+  Chỉ chạy backend local khi `settings.json` được chủ động đặt `http://localhost:8788` và
+  chưa có service nghe trên port đó.
 - Desktop settings có chọn thư mục download, device enrollment, queue nguồn file mã hóa,
   single-instance và tray. Đóng cửa sổ ẩn xuống tray; menu tray có “Thoát hoàn toàn”.
 - File download được kiểm hash trước công bố, `.part` không ghi đè file đích có sẵn.
@@ -98,13 +133,14 @@ Upload sau đóng app có thể cần chọn lại file. Không gọi đây là 
 ## Kiến trúc
 
 ```text
-Desktop / Web / Android
-    ├── JSON metadata + Chat + lock session → Rust Axum → Neon PostgreSQL
-    └── encrypted upload/download trực tiếp ↔ MEGA
+Desktop Rust/Tauri / GitHub Pages Web
+    ├── JSON metadata + Chat + lock session → Neon Functions (Node 24) → Neon PostgreSQL
+    └── file content mã hóa, truyền trực tiếp ↔ MEGA
 ```
 
-Local mode thay Neon bằng SQLite để chạy/nghiệm thu trước, KHÔNG phải cloud sync hoàn chỉnh.
-Backend dùng `sqlx::Any` với schema SQL tương thích hai engine, UUID typed, payload allowlist,
+Backend Rust/local còn trong repo để tương thích/rollback và chạy nghiệm thu offline.
+Local mode thay Neon bằng SQLite; KHÔNG phải backend public của kiến trúc mới.
+Backend Rust dùng `sqlx::Any` với schema SQL tương thích hai engine, UUID typed, payload allowlist,
 JSON cap 16 KiB và exact-origin CORS. Không có route proxy binary hoặc public download link.
 
 - Chat trang gần nhất 50 tin; tải cũ theo cursor. Không reload toàn lịch sử mỗi thao tác.
@@ -135,21 +171,20 @@ JSON cap 16 KiB và exact-origin CORS. Không có route proxy binary hoặc publ
 `web/public/storage.js` độc lập UI/SQL. Adapter MEGAJS 1.3.10 **không chính thức**.
 Rust ở backend và native host/IO; không gọi adapter JavaScript là SDK Rust chính thức.
 
-## Neon + host Rust + GitHub Pages
+## Neon Functions + GitHub Pages
 
-Chưa chọn/cấp quyền các tài nguyên này, nên chưa thể dùng cùng dữ liệu từ các máy/điện thoại khác.
+Thiết kế đã chọn đã được triển khai; không cần Render, VPS hoặc host Rust cho Web.
 
-1. Tạo **database mới** được chủ phê duyệt. Không dùng connection của source Neon cũ.
-2. Set `MINISHARE_DATABASE_URL` với `sslmode=verify-full`.
-3. Review `db/schema.sql`, hoặc chủ chạy backend với `--init-new-db` trên đúng DB mới.
-4. Host Linux/cloud phải cung cấp `MINISHARE_MASTER_KEY` (random 32 bytes, base64) qua secret manager.
-5. Cấu hình MEGA/password từ host console riêng hoặc bootstrap bảo mật; setup public bị vô hiệu trong Docker.
-   **Chưa có wizard chuyển cấu hình local lên host; không tự copy session qua chat.**
-6. TLS ở reverse proxy/host; set exact `MINISHARE_ALLOWED_ORIGINS`, không mở wildcard.
-7. Build Web static bằng `web/build-pages.ps1 -BackendUrl https://your-backend`.
-   Bundle ở `release/web`, không chứa mật khẩu/MEGA session. Lệnh không publish hoặc push.
+1. Chỉ dùng project **MiniShareMega**. Không migration, không đổi storage của hai dự án Neon/Google cũ.
+2. Neon Functions chạy `backend/index.mjs`; schema, vault và dữ liệu hiện có được giữ nguyên.
+3. `MINISHARE_MASTER_KEY` là khóa 32 byte **đã có** của vault; không tạo khóa thay thế.
+4. `MINISHARE_ALLOWED_ORIGINS` là origin chính xác `https://tux1cm.github.io`, không wildcard.
+5. Web Pages được build với repository variable `MINISHARE_BACKEND_URL`; bundle không chứa
+   mật khẩu, MEGA session, connection string hay master key.
+6. Mọi thay đổi deploy được thực hiện bằng `deploy-neon-functions.ps1`; secret chỉ nằm trong
+   process memory hoặc Windows Credential Manager/DPAPI.
+7. Transfers vẫn đi trực tiếp client ↔ MEGA. Neon Functions chỉ xử lý metadata, Chat và grant.
 
-Dockerfile là phương án đóng gói, không phải bằng chứng một host Rust miễn phí đã được chọn/hoạt động.
 Không bật billing, subscription MEGA, hoặc thay đổi dịch vụ thật một cách tự động.
 
 ## Kiểm thử / giới hạn
