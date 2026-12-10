@@ -8,8 +8,8 @@
 - AES-256-GCM `v1.<base64 nonce>.<base64 ciphertext+tag>`, context AAD,
   token SHA-256 and PBKDF2-HMAC-SHA256/600000 remain compatible with Rust data.
 - 13 backend tests passed against PostgreSQL/PGlite plus crypto fixtures.
-- 43 Web tests and 1 Desktop unit test passed after the final Desktop routing patch;
-  11 Rust release tests also passed.
+- 44 Web tests and 2 Desktop unit tests passed after the final Desktop routing and
+  settings patches; 11 Rust release tests also passed.
 - Windows private bridge verified against the actual MiniShareMega Neon database:
   configured vault and all 5 existing files decrypted; no schema changes.
 - Local Node HTTP on 8790 compared to the Rust API on 8789:
@@ -33,6 +33,10 @@
   identity revoked; no token was printed or committed.
 - Final canonical Desktop rebuilt, migrated a loopback device credential only after
   the same token proved the shared catalog, and auto-unlocked after a full restart.
+- Desktop settings reflowed at 1150/820/700 px; backend address controls removed,
+  close-to-tray and local note persisted, and the X/tray behavior was exercised.
+- “Route M” branding replaced the old mark in Web and Desktop; the rebuilt EXE
+  embedded the new multi-size icon and still unlocked the existing 5-file catalog.
 - GitHub Actions `Backend and Web checks` and `Deploy Web to GitHub Pages` passed.
 
 ## Remaining acceptance

@@ -35,10 +35,11 @@ Builds and mocks do not constitute live MEGA/Neon acceptance.
 | Pages preparation | Static build, asset allowlist, CSP injection and Pages workflow prepared; repository Pages enabled for GitHub Actions |
 | Public Pages UI | `https://tux1cm.github.io/MiniShareMega/` loaded; setup-status CORS worked; temporary verification identity unlocked the UI, showed 5/5 ready files and Neon mode, then was revoked |
 | Pages F5 | Reload kept the session and catalog; temporary session was then cleared and its identity revoked |
-| Final Desktop build | Canonical `release/MiniShareMega.exe` rebuilt from final source; migrated a loopback device credential only after the same token proved the shared catalog |
+| Final Desktop build | Canonical `release/MiniShareMega.exe` rebuilt from final source (SHA-256 `214EF252F844EA33DB6A01462B710C9A8F48CB8D8C33D4C3701BDE027B9CC835`); migrated a loopback device credential only after the same token proved the shared catalog |
 | Desktop restart | Full process stop/reopen auto-unlocked from Windows Credential Manager against the Functions API; 5/5 ready files and Neon mode shown |
 | Desktop settings UI | Resized at 1150/820/700 px without horizontal overflow; backend address/button removed; close-to-tray checkbox persisted, X hid the window, relaunch restored it, disabling the option exited the process; local note saved and reloaded |
 | Web settings UI | Deployed Pages showed 5 files, no backend address/button, Desktop-only tray/note cards hidden and no horizontal overflow; temporary identity removed after the check |
+| Route M logo | Vector source kept at `design/minishare-logo.svg`; Web uses 512 px PNG plus 16/24/32/48/64/128/256 px ICO, Desktop embeds the same ICO; rendered login/sidebar and extracted EXE icon matched the new mark |
 
 The deployed Functions API is now the public Web/Desktop metadata backend. The
 remaining acceptance work is the browser/Desktop GUI flow and real cross-device

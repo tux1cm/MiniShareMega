@@ -104,6 +104,8 @@ Master key nằm trong Windows Credential Manager. Catalog, Chat, vault và even
 - Desktop settings có chọn thư mục download, device enrollment, queue nguồn file mã hóa,
   single-instance, ghi chú lưu trên máy và tùy chọn “Thu xuống khay khi bấm X”.
   Menu tray có “Mở MiniShare” và “Thoát hoàn toàn”; địa chỉ backend không hiện trong UI.
+- Logo mới “Route M” dùng chung Web/Desktop; nguồn vector ở `design/minishare-logo.svg`,
+  Web xuất PNG 512 px + ICO nhiều kích thước, Desktop nhúng cùng ICO.
 - File download được kiểm hash trước công bố, `.part` không ghi đè file đích có sẵn.
 - Backend/data không nằm chung executable; không copy vault/credential sang máy khác.
 
