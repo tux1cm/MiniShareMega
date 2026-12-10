@@ -169,7 +169,8 @@ JSON cap 16 KiB và exact-origin CORS. Không có route proxy binary hoặc publ
 - Khôi phục danh sách chưa phải kiểm chứng lại toàn bộ bytes; download vẫn kiểm SHA-256.
 
 `web/public/storage.js` độc lập UI/SQL. Adapter MEGAJS 1.3.10 **không chính thức**.
-Rust ở backend và native host/IO; không gọi adapter JavaScript là SDK Rust chính thức.
+Rust vẫn ở Desktop/native host/IO; backend public là JS/TS trên Neon Functions.
+Không gọi adapter JavaScript là SDK Rust chính thức.
 
 ## Neon Functions + GitHub Pages
 
