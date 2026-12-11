@@ -36,3 +36,11 @@ Release date: 2026-12-11.
   versionName 0.2.4, versionCode 2004, ARM64, minimum API 29.
 - APK v3 signature and 16 KiB ZIP alignment verified with the existing local test
   certificate. Real-device installation and in-place update acceptance still pending.
+
+## Publication
+
+Published 2026-12-11 as GitHub release `v0.2.4`. Remote asset digests matched the
+local SHA-256 values, the signed feed verified against the pinned public key, Pages
+served version 0.2.4, and retention is `v0.2.4`/`v0.2.3`/`v0.2.2`. The 0.2.4
+Desktop launch test was skipped while the user's copy was open in the previous
+session; install/update acceptance on real devices remains pending.

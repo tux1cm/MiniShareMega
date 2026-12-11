@@ -82,3 +82,14 @@ version alignment, embedded redesign assets and native tests were verified inste
 0.2.3 was published on 2026-12-11. GitHub now retains `v0.2.3`, `v0.2.2` and
 `v0.2.1`; the signed `update.json` and both asset digests were re-fetched and
 verified against the pinned key, and Pages serves `version: 0.2.3`.
+
+0.2.4 artifacts (2026-12-11): Windows EXE 14,089,216 bytes, SHA-256
+`A322F5CDCC2FB0F841447AD3BF103035DC62539058319E1222E235E63572AFC1`;
+APK 17,070,516 bytes, SHA-256
+`AC3E6C3369C0FDAF5C0DD05D32F09AB32002DBC85EF21EF86F4AF91A38AF7992`,
+versionCode 2004. The APK v3 signature and 16 KiB ZIP alignment verified. The
+backend was redeployed with the same 5 GiB per-file validation.
+
+0.2.4 was published on 2026-12-11. GitHub retains `v0.2.4`, `v0.2.3` and
+`v0.2.2`; the signed feed signature, asset digests and Pages `version: 0.2.4`
+were re-fetched and verified. See `RELEASE-024.md`.
