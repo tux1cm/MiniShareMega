@@ -39,10 +39,18 @@ Existing Neon schema/vault/catalog and MEGA user data are unchanged.
 
 ## Verification
 
-- Web/logic suite: 55 passed, including bulk confirm/cancel/busy/partial-failure behavior,
+- Web/logic suite: 56 passed, including bulk confirm/cancel/busy/partial-failure behavior,
   biometric enrollment cancellation cleanup and wrong-backend rejection.
 - Browser preview uses synthetic file data: at 320/360 px no horizontal overflow,
   search above actions and Download/Delete aligned. Stats at 360 px: 54 px high.
-- Native Android compilation/signature and actual hardware enrollment/login remain
-  separate gates. No connected Android device was available for biometric acceptance.
+- Optimized Android and Windows builds succeeded. APK versionCode 2002; APK signature
+  verified with the same certificate as 0.2.1. Real hardware enrollment/login is still
+  not accepted: no connected Android device was available.
 - Windows/Desktop keeps the normal credential path. Biometric controls are Android only.
+
+Artifacts in `release/`:
+
+| File | Bytes | SHA-256 |
+|---|---:|---|
+| MiniShareMega.exe | 14,076,928 | `EECAACB05886C9872C874CFC30CC14E4B07EB68BA9DDE66A294A86EA20267788` |
+| MiniShareMega.apk | 17,066,420 | `B969FE62B76CCF05C1C738FDA845EF0DCCB63228EB40C6B3BB19F89586A9AB3F` |

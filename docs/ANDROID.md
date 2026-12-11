@@ -33,12 +33,13 @@ No connected Android device was available during initial build preparation.
 
 ## Build result (2026-12-11)
 
-- Artifact: `release/MiniShareMega.apk`, 17,062,324 bytes; updater bootstrap release.
-- SHA-256: `AB24D0038822DB363B33BDE3CD0BBBFCDFE92C5AFE6E9D803D5E115ED42D2D97`.
-- Package `com.minishare.mega`, version 0.2.1 (versionCode 2001), ARM64, minimum API 29.
+- Artifact: `release/MiniShareMega.apk`, 17,066,420 bytes; compact UI + biometric login.
+- SHA-256: `B969FE62B76CCF05C1C738FDA845EF0DCCB63228EB40C6B3BB19F89586A9AB3F`.
+- Package `com.minishare.mega`, version 0.2.2 (versionCode 2002), ARM64, minimum API 29.
 - APK signature and 16 KiB ZIP alignment verification passed. Optimized release build,
   not debuggable; signed with a local testing certificate. Real-device acceptance pending.
-- Shared frontend tests: 50 passed, including adding files during an active upload,
+- Shared frontend tests: 56 passed, including adding files during an active upload,
   cancelling queued files without cancelling the active one, and continuation after
   an individual failure. These are mocked logic tests, not Android device acceptance.
-- Windows EXE also updated to 0.2.1. Version 0.2.0 EXE/APK archived under `release/versions/0.2.0`.
+- Windows EXE also updated to 0.2.2. Versions 0.2.0/0.2.1 archived under `release/versions`.
+- See `MOBILE-022.md` for Android biometric enrollment and its real-device acceptance limits.

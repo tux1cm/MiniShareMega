@@ -65,6 +65,25 @@ test('Biometric tokens from a different backend never unlock the app',async()=>{
     assert.equal(unlocked,false);assert.equal(locked,true);
   }finally{globalThis.document=previous;}
 });
+test('Signing out during biometric enrollment clears the key and revokes the issued token',async()=>{
+  const previous=globalThis.document,{get}=dom();globalThis.document={getElementById:get};
+  let session='original',forgot=false,revoked=false;
+  try{
+    await initBiometrics({call:async op=>{
+      if(op==='biometricStatus')return {supported:true,enabled:false};
+      if(op==='biometricSave'){session='';return {enabled:true};}
+      if(op==='biometricForget'){forgot=true;return {};}
+      throw new Error('Unexpected native operation');
+    },api:async(route)=>{
+      if(route==='/v1/auth/enroll')return {device_token:'test-device-token'};
+      if(route==='/v1/auth/logout'){revoked=true;return {};}
+      throw new Error('Unexpected API');
+    },backend:()=> 'https://api.example',session:()=>session,
+      unlock:async()=>{},lock:async()=>{},isBusy:()=>false,notify:()=>{}});
+    await get('enable-biometric').onclick();
+    assert.equal(forgot,true);assert.equal(revoked,true);
+  }finally{globalThis.document=previous;}
+});
 test('Native biometrics require authenticated Keystore crypto; no password storage',async()=>{
   const native=await readFile(new URL('../../desktop/mobile-transfer/android/src/main/java/com/minishare/transfer/BiometricLogin.kt',import.meta.url),'utf8');
   assert.match(native,/setUserAuthenticationRequired\(true\)/);
