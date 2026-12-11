@@ -2,6 +2,7 @@ import {API_BASE} from './config.js';
 import {MegaProvider,displayError,safeError} from './storage.js';
 import {PrivateCache} from './cache.js';
 import {orderRecovered} from './recovery.js';
+import {initUpdates} from './updates.js';
 
 const $=id=>document.getElementById(id),$$=selector=>[...document.querySelectorAll(selector)];
 const SESSION='minishare.mega.web-session';
@@ -74,10 +75,20 @@ function renderTasks(){
   $('pending-tasks').replaceChildren();
   for(const task of pending){
     const p=document.createElement('p');p.textContent=`${task.name} — ${task.status}`;
-    if(!task.node_handle){const button=document.createElement('button');button.className='button subtle';button.textContent='Chọn lại file nguồn';
+    const queued=state.queue.some(q=>q.task.id===task.id),active=state.activeUpload===task.id;
+    if(!task.node_handle&&!queued&&!active){const button=document.createElement('button');button.className='button subtle';button.textContent='Chọn lại file nguồn';
       button.onclick=()=>{$('file-picker').dataset.retry=task.id;$('file-picker').click();};p.append(' ',button);}
+    if(queued||active){const button=document.createElement('button');button.className='button danger-outline';button.textContent='Hủy tệp';
+      button.onclick=()=>cancelUpload(task.id).catch(e=>toast(errorText(e),true));p.append(' ',button);}
     $('pending-tasks').append(p);
   }
+}
+async function cancelUpload(id){
+  if(state.activeUpload===id){state.provider?.cancel();return;}
+  const item=state.queue.find(q=>q.task.id===id);
+  if(!item)return;
+  state.queue=state.queue.filter(q=>q.task.id!==id);item.task.status='cancelled';
+  await saveJournal();
 }
 function renderFiles(){
   const query=$('file-search').value.trim().toLocaleLowerCase('vi');
@@ -280,6 +291,7 @@ async function runUploads(){
   try{
     while(state.queue.length&&!state.stop){
       const {file,task}=state.queue.shift();
+      state.activeUpload=task.id;
       try{
         if(!state.provider||epoch!==state.epoch)break;
         task.status='uploading';await saveJournal();
@@ -293,14 +305,15 @@ async function runUploads(){
         task.status=task.node_handle?'pending_metadata':'needs_source_or_reconciliation';
         if(epoch===state.epoch)await saveJournal().catch(()=>{});
         toast(errorText(error),true);
-      }
+      }finally{state.activeUpload=null;}
     }
     if(epoch===state.epoch){await refresh();state.quota=await state.provider?.quota().catch(()=>state.quota);renderFiles();}
   }finally{await foreground(false);state.transferring=false;$('progress-box').hidden=true;renderTasks();}
 }
 async function enqueue(files,attach=false,retryId=null){
+  if(state.updating)throw safeError('Đang cập nhật MiniShare. Chờ hoàn tất trước khi thêm tệp.');
   if(!state.token)throw safeError('Mở khóa MiniShare trước.');
-  if(state.journal.filter(t=>t.status!=='done').length+files.length>96)throw safeError('Hàng chờ tối đa 96 file. Xử lý tác vụ đang chờ trước.');
+  if(state.journal.filter(t=>!['done','cancelled'].includes(t.status)).length+files.length>96)throw safeError('Hàng chờ tối đa 96 file. Xử lý tác vụ đang chờ trước.');
   for(const file of files){
     if(!file.size){toast('Bỏ qua file rỗng hoặc không đọc được.',true);continue;}
     const old=retryId?state.journal.find(t=>t.id===retryId):null;
@@ -335,7 +348,7 @@ function nativeSource(source){
 async function retryTasks(){
   if(state.transferring)throw safeError('Chờ tác vụ hiện tại.');
   await state.provider.refresh();
-  for(const task of state.journal.filter(t=>t.status!=='done')){
+  for(const task of state.journal.filter(t=>!['done','cancelled'].includes(t.status))){
     if(task.operation==='text'){
       await api('/v1/messages',{method:'POST',body:{id:task.id,text:task.text,file_id:null}});
       task.status='done';await saveJournal();continue;
@@ -558,7 +571,7 @@ $('retry-tasks').onclick=()=>retryTasks().catch(e=>toast(errorText(e),true));
 $('refresh-devices').onclick=()=>listDevices().catch(e=>toast(errorText(e),true));
 $('choose-download-folder').onclick=async()=>{try{const settings=await invoke('choose_download_dir');$('download-folder').textContent=settings.download_dir;}catch{toast('Không thay đổi thư mục tải.',true);}};
 const cancel=document.createElement('button');cancel.className='button danger-outline';cancel.textContent='Hủy';
-cancel.onclick=()=>{state.stop=true;state.provider?.cancel();};$('progress-box').append(cancel);
+cancel.onclick=()=>{if(state.activeUpload){state.provider?.cancel();return;}state.stop=true;state.provider?.cancel();};$('progress-box').append(cancel);
 const multi=document.createElement('button');multi.className='button subtle';multi.textContent='Tải đã chọn';
 multi.onclick=()=>downloadSelected().catch(e=>toast(errorText(e),true));$('refresh-files').before(multi);
 window.addEventListener('keydown',e=>{if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();$('file-search').focus();}if(e.key==='Escape')closePreview();});
@@ -608,4 +621,7 @@ async function start(){
   }catch(e){$('auth-error').textContent=errorText(e);$('auth-error').hidden=false;}
 }
 start();
-if('serviceWorker' in navigator&&!native)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+initUpdates({invoke,native:Boolean(window.__TAURI__?.core?.invoke),
+  isBusy:()=>state.transferring||state.queue.length>0,
+  setBusy:value=>{state.updating=value;state.transferring=value;},notify:toast}).catch(()=>{});
+if('serviceWorker' in navigator&&!native&&location.hostname!=='tauri.localhost')navigator.serviceWorker.register('./sw.js').catch(()=>{});

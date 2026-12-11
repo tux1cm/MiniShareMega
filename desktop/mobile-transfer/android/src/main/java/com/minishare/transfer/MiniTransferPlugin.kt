@@ -11,7 +11,7 @@ import android.provider.MediaStore
 import android.util.Base64
 import android.webkit.WebView
 import androidx.core.content.ContextCompat
-import app.tauri.JSObject
+import app.tauri.plugin.JSObject
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -20,13 +20,48 @@ import app.tauri.plugin.Plugin
 import java.io.OutputStream
 import java.util.UUID
 import java.util.concurrent.Executors
+import android.content.pm.PackageManager
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import java.io.File
+import java.security.MessageDigest
 
 @InvokeArg class BeginArgs {lateinit var name:String;var mime:String="application/octet-stream"}
 @InvokeArg class ChunkArgs {lateinit var id:String;lateinit var data:String}
 @InvokeArg class IdArgs {lateinit var id:String}
+@InvokeArg class InstallArgs {lateinit var path:String}
 
 @TauriPlugin
 class MiniTransferPlugin(private val activity:Activity):Plugin(activity) {
+    @Command fun installUpdate(invoke:Invoke) {
+        try {
+            val args=invoke.parseArgs(InstallArgs::class.java)
+            val file=File(args.path).canonicalFile
+            val root=File(activity.cacheDir,"updates").canonicalFile
+            if(file.parentFile!=root||file.name!="MiniShareMega.apk"||!file.isFile)throw Exception()
+            val pm=activity.packageManager
+            val archive=pm.getPackageArchiveInfo(file.path,PackageManager.GET_SIGNING_CERTIFICATES)?:throw Exception()
+            val current=pm.getPackageInfo(activity.packageName,PackageManager.GET_SIGNING_CERTIFICATES)
+            if(archive.packageName!=activity.packageName||archive.longVersionCode<=current.longVersionCode)throw Exception()
+            fun certificates(info:android.content.pm.PackageInfo):Set<String> {
+                val signatures=info.signingInfo?.apkContentsSigners?:throw Exception()
+                return signatures.map { MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).joinToString("") { b->"%02x".format(b) } }.toSet()
+            }
+            if(certificates(archive)!=certificates(current))throw Exception()
+            activity.runOnUiThread {
+                try {
+                    if(!pm.canRequestPackageInstalls()) {
+                        activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+activity.packageName)))
+                        invoke.resolve(JSObject().put("status","permission"))
+                    } else {
+                        val uri=FileProvider.getUriForFile(activity,activity.packageName+".updates",file)
+                        activity.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                        invoke.resolve(JSObject().put("status","installer"))
+                    }
+                } catch(_:Exception){invoke.reject("Could not open Android installer")}
+            }
+        } catch(_:Exception){invoke.reject("Update package, version or signing certificate is invalid")}
+    }
     private data class Target(val uri:Uri,val output:OutputStream,val name:String)
     private val executor=Executors.newSingleThreadExecutor()
     private val targets=HashMap<String,Target>()

@@ -47,6 +47,6 @@
 - Large-file, weak-network and MEGA quota/revocation acceptance.
 - Desktop GUI upload/download/hash, lock/logout and destination-collision acceptance.
 
-Android/APK remains paused. Do not use either old Neon/Google project, do not migrate
+Android/APK resumed on 2026-12-10; see `ANDROID.md` and `UPDATES.md`. Do not use either old Neon/Google project, do not migrate
 data and do not expose the master key, database URL or MEGA session in source, logs,
 chat, repository files or browser bundles.

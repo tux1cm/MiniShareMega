@@ -5,6 +5,14 @@ use serde_json::Value;
 
 #[cfg(target_os="android")]
 struct Mobile<R:Runtime>(tauri::plugin::PluginHandle<R>);
+#[cfg(target_os="android")]
+pub async fn install_update<R:Runtime>(app:tauri::AppHandle<R>,path:String)->Result<String,String>{
+    let handle=app.state::<Mobile<R>>().0.clone();
+    tauri::async_runtime::spawn_blocking(move||handle.run_mobile_plugin::<Value>("installUpdate",serde_json::json!({"path":path})))
+        .await.map_err(|_|"Không mở được trình cài Android".to_string())?
+        .map(|value|value["status"].as_str().unwrap_or("installer").to_string())
+        .map_err(|_|"Không cài được APK. Kiểm tra quyền cài đặt và chữ ký ứng dụng.".to_string())
+}
 #[tauri::command]
 async fn call<R:Runtime>(app:tauri::AppHandle<R>,op:String,payload:Value)->Result<Value,String>{
     if !["begin","write","finish","abort","start","stop"].contains(&op.as_str()){

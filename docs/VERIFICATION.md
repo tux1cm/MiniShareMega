@@ -1,6 +1,6 @@
 # Verification ledger
 
-Updated 2026-12-10. Active scope: **Desktop + Web first**; Android/APK paused.
+Updated 2026-12-10. Android/APK resumed by user after Desktop/Web delivery.
 Builds and mocks do not constitute live MEGA/Neon acceptance.
 
 ## Verified
@@ -11,7 +11,7 @@ Builds and mocks do not constitute live MEGA/Neon acceptance.
 | Test content integrity | `1786e74921dd6992b7905ca648ece1c1bfa876ad04f93ac2150bdd6a9c76fadb` |
 | Rust release tests | Latest rerun: 11 passed (2 crypto + 9 real SQLite/backend tests), including encrypted persistence, concurrency, idempotency, deletion cascade and Windows SQLite URL regression |
 | Rust lint | `cargo clippy --all-targets -- -D warnings` passed after origin-guard cleanup |
-| Web checks | `npm run check`: 44 passed; includes recovery metadata allowlist/binding/ordering, automatic reconciliation, legacy backfill, unfinished-upload exclusion, real-MEGAJS encrypted attribute serialization, shared Desktop/Web backend routing and private settings defaults |
+| Web checks | `npm run check`: 50 passed; includes recovery/security checks, sequential multi-file queue/add/cancel/error behavior, update busy gate/Android permission retry, version consistency and three-version retention |
 | Multi-client journal | Concurrent first-use keys/writes, stale unchanged task preservation, snapshot/serialized saves, operation identity and ciphertext/nonextractable key tests passed with fake IndexedDB; Web Locks exclusivity modeled |
 | Dependency audit | Latest npm install reported 0 vulnerabilities; not a cryptographic audit |
 | Windows dev build/tests | Previous dev build passed; latest `cargo test --manifest-path desktop/Cargo.toml` passed 2 unit tests (filename/backend URL validation and backward-compatible settings defaults); not GUI/native transfer acceptance |
@@ -40,6 +40,7 @@ Builds and mocks do not constitute live MEGA/Neon acceptance.
 | Desktop settings UI | Resized at 1150/820/700 px without horizontal overflow; backend address/button removed; close-to-tray checkbox persisted, X hid the window, relaunch restored it, disabling the option exited the process; local note saved and reloaded |
 | Web settings UI | Deployed Pages showed 5 files, no backend address/button, Desktop-only tray/note cards hidden and no horizontal overflow; temporary identity removed after the check |
 | Route M logo | Vector source kept at `design/minishare-logo.svg`; Web uses 512 px PNG plus 16/24/32/48/64/128/256 px ICO, Desktop embeds the same ICO; deployed Pages PNG/ICO hashes matched local, and rendered login plus runtime window/tray icon showed the new mark |
+| Windows update helper | Disposable test application: parent exit wait, backup, atomic replacement, hash verification and relaunch passed; production EXE untouched during helper test |
 
 The deployed Functions API is now the public Web/Desktop metadata backend. The
 remaining acceptance work is the browser/Desktop GUI flow and real cross-device
@@ -71,7 +72,7 @@ transfer, not local backend equivalence.
 | Separate-machine catalog/Chat sharing | NOT TESTED |
 | MEGA 2FA and long-lived/revoked grant behavior | NOT ACCEPTED LIVE |
 | MEGA developer/API approval under applicable terms | USER ACTION REQUIRED |
-| Android build/device/background | PAUSED, NOT ACCEPTED |
+| Android build/device/background | OPTIMIZED ARM64 APK BUILT (14,055,804 bytes), TEST-SIGNED + SIGNATURE/ZIP ALIGNMENT VERIFIED; DEVICE/BACKGROUND NOT ACCEPTED; see `ANDROID.md` |
 
 ## Next acceptance sequence
 

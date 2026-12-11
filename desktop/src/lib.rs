@@ -1,3 +1,4 @@
+mod updates;
 use minishare_mega::crypto::{Crypto, token_hash};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -161,6 +162,7 @@ fn set_settings_note(d: State<Desktop>, note: String) -> Result<Settings> {
     d.settings.lock().map_err(err)?.note = note;
     save_settings(&d)
 }
+#[cfg(not(mobile))]
 #[tauri::command]
 async fn choose_download_dir(app: tauri::AppHandle) -> Result<Settings> {
     let folder = tauri::async_runtime::spawn_blocking(|| rfd::FileDialog::new().pick_folder())
@@ -172,6 +174,12 @@ async fn choose_download_dir(app: tauri::AppHandle) -> Result<Settings> {
     }
     save_settings(&d)
 }
+#[cfg(mobile)]
+#[tauri::command]
+async fn choose_download_dir(app: tauri::AppHandle) -> Result<Settings> {
+    let d = app.state::<Desktop>();
+    Ok(d.settings.lock().map_err(err)?.clone())
+}
 fn info(source: &Source) -> SourceInfo {
     SourceInfo {
         id: source.id.clone(),
@@ -179,6 +187,7 @@ fn info(source: &Source) -> SourceInfo {
         size: source.size,
     }
 }
+#[cfg(not(mobile))]
 #[tauri::command]
 async fn source_pick(app: tauri::AppHandle) -> Result<Vec<SourceInfo>> {
     let paths = tauri::async_runtime::spawn_blocking(|| rfd::FileDialog::new().pick_files())
@@ -222,6 +231,11 @@ async fn source_pick(app: tauri::AppHandle) -> Result<Vec<SourceInfo>> {
     }
     save_sources(&d)?;
     Ok(picked)
+}
+#[cfg(mobile)]
+#[tauri::command]
+async fn source_pick(_app: tauri::AppHandle) -> Result<Vec<SourceInfo>> {
+    Err("Chọn tệp trên thiết bị di động dùng hộp thoại của hệ thống.".into())
 }
 fn validate_source(d: &Desktop, id: &str) -> Result<Source> {
     let source = d
@@ -436,6 +450,7 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_mini_transfer::init())
         .setup(|app| {
+            app.manage(updates::Updates::default());
             #[cfg(mobile)]
             {
                 // Android is a password-gated client of the shared remote backend.
@@ -537,6 +552,10 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            updates::update_info,
+            updates::update_check,
+            updates::update_download,
+            updates::update_install,
             client_platform,
             desktop_settings,
             load_device,

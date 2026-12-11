@@ -10,6 +10,8 @@
 /.state/
 /desktop/target/
 /desktop/gen/
+/desktop/mobile-transfer/android/.tauri/
+/desktop/mobile-transfer/android/build/
 /desktop/node_modules/
 *.db
 *.db-wal

@@ -1,6 +1,6 @@
 [package]
 name = "minishare-desktop"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 publish = false
 
@@ -19,9 +19,16 @@ serde_json = "1"
 uuid = { version = "1", features = ["v4"] }
 url = "2"
 minishare-mega = { path = ".." }
-rfd = "0.15"
 tokio = { version = "1", features = ["rt-multi-thread", "net"] }
 tauri-plugin-mini-transfer = { path = "mobile-transfer" }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+ed25519-dalek = "2"
+base64 = "0.22"
+sha2 = "0.10"
+semver = "1"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+rfd = "0.15"
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3", default-features = false, features = ["windows-native"] }

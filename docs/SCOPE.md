@@ -1,5 +1,11 @@
 # Active scope
 
+2026-12-10 — User resumed Android/APK work after Desktop/Web delivery.
+Build an ARM64 APK with the Route M branding and sequential multi-file upload queue.
+Adding files must not interrupt an active upload; cancellation is per file and
+an individual failure must not block later files. Real-device/background acceptance
+remains separate from a successful build. Preserve all existing cloud data.
+
 2026-12-09 — User decision:
 
 1. Finish and validate Desktop + Web first.
