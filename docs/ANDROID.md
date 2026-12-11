@@ -33,12 +33,12 @@ No connected Android device was available during initial build preparation.
 
 ## Build result (2026-12-11)
 
-- Artifact: `release/MiniShareMega.apk`, 14,055,804 bytes; replaced the 206 MB debug APK.
-- SHA-256: `3D47BC697C386F87CE0D4DF4E1EF6304B70AE3FF8F0D144C765E8FF5F87C4787`.
-- Package `com.minishare.mega`, version 0.2.0, ARM64, minimum API 29.
+- Artifact: `release/MiniShareMega.apk`, 17,062,324 bytes; updater bootstrap release.
+- SHA-256: `AB24D0038822DB363B33BDE3CD0BBBFCDFE92C5AFE6E9D803D5E115ED42D2D97`.
+- Package `com.minishare.mega`, version 0.2.1 (versionCode 2001), ARM64, minimum API 29.
 - APK signature and 16 KiB ZIP alignment verification passed. Optimized release build,
   not debuggable; signed with a local testing certificate. Real-device acceptance pending.
-- Shared frontend tests: 47 passed, including adding files during an active upload,
+- Shared frontend tests: 50 passed, including adding files during an active upload,
   cancelling queued files without cancelling the active one, and continuation after
   an individual failure. These are mocked logic tests, not Android device acceptance.
-- Existing Windows EXE unchanged.
+- Windows EXE also updated to 0.2.1. Version 0.2.0 EXE/APK archived under `release/versions/0.2.0`.

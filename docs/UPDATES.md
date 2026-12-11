@@ -61,7 +61,12 @@ queue behavior and a disposable Windows helper replacement/relaunch are tested.
 An actual next-version in-place update on a separate Windows machine/Android device
 still needs acceptance; a successful build is not proof of device installation.
 
-Verification so far: 50 Web/logic tests passed; initial native run passed 5 tests
+Verification so far: 50 Web/logic tests passed; final native run passed 6 tests
 (settings defaults/URL validation, signature acceptance/tamper rejection and asset
-origin/size rejection). Public GitHub baseline feed signature verified against the
+origin/size rejection, and published baseline verification). Public GitHub baseline feed signature verified against the
 bundled verification key. Installer build results are recorded separately.
+
+Bootstrap artifacts: Windows EXE 14,064,640 bytes, APK 17,062,324 bytes.
+Actual Desktop runtime displayed version/date and successfully checked the public
+signed feed. Android versionCode is 2001. APK signature and 16 KiB ZIP alignment
+verified; Android device installation and next-version upgrades remain untested.

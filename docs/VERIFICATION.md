@@ -35,12 +35,13 @@ Builds and mocks do not constitute live MEGA/Neon acceptance.
 | Pages preparation | Static build, asset allowlist, CSP injection and Pages workflow prepared; repository Pages enabled for GitHub Actions |
 | Public Pages UI | `https://tux1cm.github.io/MiniShareMega/` loaded; setup-status CORS worked; temporary verification identity unlocked the UI, showed 5/5 ready files and Neon mode, then was revoked |
 | Pages F5 | Reload kept the session and catalog; temporary session was then cleared and its identity revoked |
-| Final Desktop build | Canonical `release/MiniShareMega.exe` rebuilt from final source (SHA-256 `214EF252F844EA33DB6A01462B710C9A8F48CB8D8C33D4C3701BDE027B9CC835`); migrated a loopback device credential only after the same token proved the shared catalog |
+| Final Desktop build | Canonical `release/MiniShareMega.exe` 0.2.1 (14,064,640 bytes, SHA-256 `44AB5B340B5C6805CF956E0017683BBEA18DAF7E4D685B710C08EAAA608A2F49`); 0.2.0 archived before replacement |
 | Desktop restart | Full process stop/reopen auto-unlocked from Windows Credential Manager against the Functions API; 5/5 ready files and Neon mode shown |
 | Desktop settings UI | Resized at 1150/820/700 px without horizontal overflow; backend address/button removed; close-to-tray checkbox persisted, X hid the window, relaunch restored it, disabling the option exited the process; local note saved and reloaded |
 | Web settings UI | Deployed Pages showed 5 files, no backend address/button, Desktop-only tray/note cards hidden and no horizontal overflow; temporary identity removed after the check |
 | Route M logo | Vector source kept at `design/minishare-logo.svg`; Web uses 512 px PNG plus 16/24/32/48/64/128/256 px ICO, Desktop embeds the same ICO; deployed Pages PNG/ICO hashes matched local, and rendered login plus runtime window/tray icon showed the new mark |
 | Windows update helper | Disposable test application: parent exit wait, backup, atomic replacement, hash verification and relaunch passed; production EXE untouched during helper test |
+| Desktop updater runtime | Actual 0.2.1 EXE returned version/date `0.2.1` / `2026-12-11`, rendered both in Settings and verified the public baseline feed; rejected older baseline as an update; restarted without remote debugging |
 
 The deployed Functions API is now the public Web/Desktop metadata backend. The
 remaining acceptance work is the browser/Desktop GUI flow and real cross-device
@@ -72,7 +73,7 @@ transfer, not local backend equivalence.
 | Separate-machine catalog/Chat sharing | NOT TESTED |
 | MEGA 2FA and long-lived/revoked grant behavior | NOT ACCEPTED LIVE |
 | MEGA developer/API approval under applicable terms | USER ACTION REQUIRED |
-| Android build/device/background | OPTIMIZED ARM64 APK BUILT (14,055,804 bytes), TEST-SIGNED + SIGNATURE/ZIP ALIGNMENT VERIFIED; DEVICE/BACKGROUND NOT ACCEPTED; see `ANDROID.md` |
+| Android build/device/background | OPTIMIZED 0.2.1 ARM64 APK BUILT (17,062,324 bytes), TEST-SIGNED + SIGNATURE/ZIP ALIGNMENT VERIFIED; DEVICE/BACKGROUND NOT ACCEPTED; see `ANDROID.md` |
 
 ## Next acceptance sequence
 
