@@ -4,6 +4,7 @@ export async function initUpdates({invoke,isBusy,setBusy,notify,native}){
   try{
     const info=native?await invoke('update_info'):await (await fetch('./version.json',{cache:'no-store'})).json();
     $('app-version').textContent=`MiniShare ${info.version} · Phát hành ${info.released_at}`;
+    const sidebar=$('sidebar-version');if(sidebar)sidebar.textContent=`v${info.version}`;
   }catch{$('app-version').textContent='MiniShare · Chưa đọc được phiên bản';}
   if(!native){status.textContent='Web cập nhật khi tải lại trang sau khi bản mới được deploy.';check.hidden=true;return;}
   async function checkNow(silent=false){

@@ -33,6 +33,11 @@ import java.security.MessageDigest
 
 @TauriPlugin
 class MiniTransferPlugin(private val activity:Activity):Plugin(activity) {
+    private val biometrics by lazy { BiometricLogin(activity) }
+    @Command fun biometricStatus(invoke:Invoke){biometrics.status(invoke)}
+    @Command fun biometricSave(invoke:Invoke){biometrics.authenticate(invoke,true)}
+    @Command fun biometricUnlock(invoke:Invoke){biometrics.authenticate(invoke,false)}
+    @Command fun biometricForget(invoke:Invoke){biometrics.forget(invoke)}
     @Command fun installUpdate(invoke:Invoke) {
         try {
             val args=invoke.parseArgs(InstallArgs::class.java)

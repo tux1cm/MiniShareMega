@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import vm from 'node:vm';
+import {initBiometrics} from '../public/biometrics.js';
+
+test('Bulk delete confirms once, continues after failure, and does nothing on cancel or busy queue',async()=>{
+  const app=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
+  const source=app.slice(app.indexOf('async function deleteSelected(){'),app.indexOf('async function createFolder(){'));
+  const files=['a','b','c'].map(id=>({id,is_folder:false}));
+  const state={files,selected:new Set(['a','b','c']),epoch:1,transferring:false,queue:[]};
+  let confirmed=true,confirmations=0;
+  const removed=[];
+  const context=vm.createContext({state,isReady:()=>true,safeError:message=>new Error(message),
+    confirmDelete:async()=>{confirmations++;return confirmed;},
+    removeOne:async file=>{removed.push(file.id);if(file.id==='b')throw new Error('Synthetic failure');},
+    toast:()=>{},updateSelectedActions:()=>{},runUploads:async()=>{},errorText:e=>e.message});
+  vm.runInContext(source,context);
+  confirmed=false;await context.deleteSelected();assert.deepEqual(removed,[]);
+  state.queue=[{}];await assert.rejects(context.deleteSelected());assert.equal(confirmations,1);
+  state.queue=[];confirmed=true;await context.deleteSelected();
+  assert.deepEqual(removed,['a','b','c']);assert.equal(confirmations,2);assert.equal(state.transferring,false);
+});
+test('Mobile has compact layout, separate checkbox cell, and no browser help',async()=>{
+  const css=await readFile(new URL('../public/style.css',import.meta.url),'utf8');
+  const app=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
+  assert.match(css,/\.auth-modal #auth-title,\.auth-browser-help,\.auth-modal \.modal-footnote\{display:none\}/);
+  assert.match(css,/#page-files>\.searchbar\{order:0/);
+  assert.match(css,/td\.file-select-cell\{position:absolute;left:6px;bottom:7px/);
+  assert.match(app,/id='delete-selected'/);
+  assert.match(app,/state\.cancelConfirmation\?\.\(\)/);
+});
+function dom(){
+  const elements=new Map();
+  const get=id=>{if(!elements.has(id))elements.set(id,{hidden:false,disabled:false,textContent:''});return elements.get(id);};
+  return {get,elements};
+}
+test('Cancelled biometric enrollment revokes the newly issued device token',async()=>{
+  const previous=globalThis.document,{get}=dom();globalThis.document={getElementById:get};
+  const revoked=[];
+  try{
+    await initBiometrics({call:async op=>{
+      if(op==='biometricStatus')return {supported:true,enabled:false};
+      if(op==='biometricSave')throw new Error('Cancelled');
+      throw new Error('Unexpected operation');
+    },api:async(route,options)=>{
+      if(route==='/v1/auth/enroll')return {device_token:'test-device-token'};
+      if(route==='/v1/auth/logout'){revoked.push(options.token);return {};}
+      throw new Error('Unexpected API');
+    },backend:()=> 'https://api.example',session:()=> 'web-session',
+    unlock:async()=>{},lock:async()=>{},isBusy:()=>false,notify:()=>{}});
+    await get('enable-biometric').onclick();
+    assert.deepEqual(revoked,['test-device-token']);
+  }finally{globalThis.document=previous;}
+});
+test('Biometric tokens from a different backend never unlock the app',async()=>{
+  const previous=globalThis.document,{get}=dom();globalThis.document={getElementById:get};
+  let unlocked=false,locked=false;
+  try{
+    await initBiometrics({call:async op=>op==='biometricStatus'?{supported:true,enabled:true}:
+      {backend:'https://wrong.example',token:'test'},api:async()=>{},backend:()=> 'https://api.example',
+      session:()=>'',unlock:async()=>{unlocked=true;},lock:async revoke=>{assert.equal(revoke,false);locked=true;},
+      isBusy:()=>false,notify:()=>{}});
+    await get('biometric-login').onclick();
+    assert.equal(unlocked,false);assert.equal(locked,true);
+  }finally{globalThis.document=previous;}
+});
+test('Native biometrics require authenticated Keystore crypto; no password storage',async()=>{
+  const native=await readFile(new URL('../../desktop/mobile-transfer/android/src/main/java/com/minishare/transfer/BiometricLogin.kt',import.meta.url),'utf8');
+  assert.match(native,/setUserAuthenticationRequired\(true\)/);
+  assert.match(native,/setInvalidatedByBiometricEnrollment\(true\)/);
+  assert.match(native,/BiometricPrompt\.CryptoObject\(cipher\)/);
+  assert.match(native,/result\.cryptoObject\?\.cipher/);
+  assert.match(native,/AES\/GCM\/NoPadding/);
+  const js=await readFile(new URL('../public/biometrics.js',import.meta.url),'utf8');
+  assert.doesNotMatch(js,/localStorage|sessionStorage|auth-password/);
+});

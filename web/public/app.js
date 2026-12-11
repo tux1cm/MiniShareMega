@@ -3,6 +3,7 @@ import {MegaProvider,displayError,safeError} from './storage.js';
 import {PrivateCache} from './cache.js';
 import {orderRecovered} from './recovery.js';
 import {initUpdates} from './updates.js';
+import {initBiometrics} from './biometrics.js';
 
 const $=id=>document.getElementById(id),$$=selector=>[...document.querySelectorAll(selector)];
 const SESSION='minishare.mega.web-session';
@@ -104,19 +105,27 @@ function renderFiles(){
     <strong ${f.is_folder?`data-action="open" data-id="${f.id}" role="button" tabindex="0"`:''} title="${esc(f.name)}">${esc(f.name)}</strong>
     <small class="${isReady(f)?'':'pending'}">${f.is_folder?'Thư mục':isReady(f)?'Đã đồng bộ trên MEGA':'Đang xóa — có thể thử lại'}</small></div></div></td>
     <td>${f.is_folder?'—':size(f.size)}</td><td>${date(f.updated_at)}</td><td><div class="file-actions">
-    ${!f.is_folder&&isReady(f)?`<input type="checkbox" class="file-select" data-select="${f.id}" aria-label="Chọn ${esc(f.name)}" ${state.selected.has(f.id)?'checked':''}>`:''}
     ${f.is_folder?`<button class="icon-button cyan" data-action="open" data-id="${f.id}" title="Mở thư mục">${icon('files')}</button>`:
       `<button class="icon-button preview-action" data-action="preview" data-id="${f.id}" title="Xem trước" ${!isReady(f)?'disabled':''}>${icon('eye')}</button>
        <button class="icon-button cyan" data-action="download" data-id="${f.id}" title="Tải xuống" ${!isReady(f)?'disabled':''}>${icon('download')}</button>
        <button class="icon-button" data-action="attach" data-id="${f.id}" title="Đính kèm vào Chat" ${!isReady(f)?'disabled':''}>${icon('paperclip')}</button>`}
     <button class="icon-button" data-action="rename" data-id="${f.id}" title="Đổi tên">${icon('file')}</button>
     <button class="icon-button" data-action="move" data-id="${f.id}" title="Di chuyển">${icon('files')}</button>
-    <button class="icon-button delete" data-action="delete" data-id="${f.id}" title="Xóa">${icon('trash')}</button></div></td></tr>`).join('');
-  const crumbs=[{id:null,name:'Tệp của tôi'}];let f=fileById(state.folder),seen=new Set(),chain=[];
+    <button class="icon-button delete" data-action="delete" data-id="${f.id}" title="Xóa">${icon('trash')}</button></div></td><td class="file-select-cell">
+    ${!f.is_folder&&isReady(f)?`<label class="file-select-label"><input type="checkbox" class="file-select" data-select="${f.id}" aria-label="Chọn ${esc(f.name)}" ${state.selected.has(f.id)?'checked':''}></label>`:''}</td></tr>`).join('');
+  updateSelectedActions();
+  const crumbs=[{id:null,name:'Tất cả tệp'}];let f=fileById(state.folder),seen=new Set(),chain=[];
   while(f&&!seen.has(f.id)){seen.add(f.id);chain.unshift({id:f.id,name:f.name});f=fileById(f.parent_id);}crumbs.push(...chain);
+  $('breadcrumbs').hidden=chain.length===0;
   $('breadcrumbs').replaceChildren(...crumbs.map(c=>{const b=document.createElement('button');b.className='button subtle';b.textContent=c.name;
     b.onclick=()=>{state.folder=c.id;renderFiles();};return b;}));
   renderAttach();
+}
+function updateSelectedActions(){
+  const count=state.files.filter(f=>state.selected.has(f.id)&&!f.is_folder&&isReady(f)).length;
+  for(const [id,label] of [['download-selected','Tải đã chọn'],['delete-selected','Xóa đã chọn']]){
+    const button=$(id);if(button){button.textContent=count?`${label} (${count})`:label;button.disabled=count===0;}
+  }
 }
 function renderChat(){
   $('chat-empty').hidden=state.messages.length>0;
@@ -243,6 +252,7 @@ async function lock(revoke=true){
   state.quota=null;state.cursor=0;state.folder=null;state.selected.clear();state.recovering=false;
   sessionStorage.removeItem(SESSION);
   closePreview();for(const id of ['attach-modal','confirm-modal'])$(id).hidden=true;
+  state.cancelConfirmation?.();
   $('app-shell').hidden=true;$('app-shell').inert=true;$('mobile-nav').hidden=true;
   $('auth-modal').hidden=false;$('auth-password').value='';$('file-rows').replaceChildren();$('chat-messages').replaceChildren();
   $('progress-box').hidden=true;renderTasks();
@@ -250,6 +260,7 @@ async function lock(revoke=true){
   if(revoke){
     $('auth-submit').disabled=true;
     try{
+      if(state.clearBiometric)await state.clearBiometric(token).catch(()=>{});
       if(native)await invoke('forget_device',{backend}).catch(()=>{});
       if(token)await api('/v1/auth/logout',{method:'POST',body:{},token}).catch(()=>{});
     }finally{$('auth-submit').disabled=false;}
@@ -467,15 +478,49 @@ async function attach(id){
   $('attach-modal').hidden=true;await refresh();showPage('chat');
 }
 async function removeFile(file){
-  if(!confirm(`Xóa vĩnh viễn "${file.name}" trên MEGA và mọi tin đính kèm tham chiếu file này?`))return;
   if(state.transferring)throw safeError('Chờ tác vụ truyền hiện tại trước khi xóa.');
+  if(!await confirmDelete(`Xóa vĩnh viễn "${file.name}" trên MEGA và mọi tin đính kèm tham chiếu file này?`))return;
+  if(state.transferring)throw safeError('Chờ tác vụ truyền hiện tại trước khi xóa.');
+  state.transferring=true;
+  try{await removeOne(file);toast('Đã xóa file và tham chiếu Chat.');}
+  finally{state.transferring=false;if(state.queue.length)runUploads().catch(e=>toast(errorText(e),true));}
+}
+function confirmDelete(text){
+  if(state.cancelConfirmation)return Promise.resolve(false);
+  $('confirm-text').textContent=text;$('confirm-modal').hidden=false;
+  $('confirm-cancel').focus();
+  return new Promise(resolve=>{
+    const done=value=>{$('confirm-modal').hidden=true;state.cancelConfirmation=null;resolve(value);};
+    state.cancelConfirmation=()=>done(false);
+    $('confirm-cancel').onclick=()=>done(false);$('confirm-yes').onclick=()=>done(true);
+    $('confirm-modal').onkeydown=event=>{if(event.key==='Escape'){event.preventDefault();done(false);}};
+  });
+}
+async function removeOne(file){
+  const provider=state.provider,epoch=state.epoch;
   await api(`/v1/files/${file.id}/delete-intent`,{method:'POST',body:{}});
+  if(epoch!==state.epoch)throw safeError('Phiên đã thay đổi; chưa tiếp tục xóa.');
   let task=state.journal.find(t=>t.operation==='delete'&&t.id===file.id&&t.status!=='done');
   if(!task){task={operation:'delete',id:file.id,node_handle:file.node_handle,name:file.name,
     account_id:file.account_id,root_handle:file.root_handle,status:'pending_delete'};state.journal.push(task);}
-  await saveJournal();await state.provider.remove(file.node_handle);
+  await saveJournal();await provider.remove(file.node_handle);
   await api(`/v1/files/${file.id}/delete-confirm`,{method:'POST',body:{node_handle:file.node_handle}});
-  task.status='done';await saveJournal();await refresh();toast('Đã xóa file và tham chiếu Chat.');
+  task.status='done';state.selected.delete(file.id);await saveJournal();await refresh();
+}
+async function deleteSelected(){
+  if(state.transferring||state.queue.length)throw safeError('Chờ hàng đợi truyền tệp hoàn tất trước khi xóa.');
+  const files=state.files.filter(f=>state.selected.has(f.id)&&!f.is_folder&&isReady(f)),epoch=state.epoch;
+  if(!files.length)throw safeError('Chọn tệp cần xóa trước.');
+  if(!await confirmDelete(`Xóa vĩnh viễn ${files.length} tệp đã chọn trên MEGA và các tin đính kèm liên quan? Không thể hoàn tác.`))return;
+  if(epoch!==state.epoch||state.transferring||state.queue.length)throw safeError('Phiên hoặc tác vụ đã thay đổi. Chọn lại tệp cần xóa.');
+  state.transferring=true;let deleted=0,failed=0;
+  try{
+    for(const file of files){
+      if(epoch!==state.epoch)break;
+      try{await removeOne(file);deleted++;}catch{failed++;}
+    }
+    if(epoch===state.epoch)toast(`Đã xóa ${deleted}/${files.length} tệp.${failed?` ${failed} tệp chưa xóa được; có thể đối soát / thử lại.`:''}`,failed>0);
+  }finally{state.transferring=false;updateSelectedActions();if(state.queue.length)runUploads().catch(e=>toast(errorText(e),true));}
 }
 async function createFolder(){
   const name=prompt('Tên thư mục mới:');if(!name?.trim())return;
@@ -538,7 +583,7 @@ $('file-rows').onclick=e=>{
   const fn={preview,attach:()=>attach(f.id),delete:removeFile,rename,move}[action];
   if(fn)Promise.resolve(fn(f)).catch(err=>toast(errorText(err),true));
 };
-$('file-rows').onchange=e=>{const id=e.target.dataset.select;if(id){if(e.target.checked)state.selected.add(id);else state.selected.delete(id);}};
+$('file-rows').onchange=e=>{const id=e.target.dataset.select;if(id){if(e.target.checked)state.selected.add(id);else state.selected.delete(id);updateSelectedActions();}};
 $('file-rows').onkeydown=e=>{if(e.key==='Enter')e.target.closest('[data-action="open"]')?.click();};
 $('chat-messages').onclick=e=>{
   const b=e.target.closest('[data-chat]');if(!b)return;const m=state.messages.find(m=>m.id===b.dataset.id);if(!m)return;
@@ -572,8 +617,10 @@ $('refresh-devices').onclick=()=>listDevices().catch(e=>toast(errorText(e),true)
 $('choose-download-folder').onclick=async()=>{try{const settings=await invoke('choose_download_dir');$('download-folder').textContent=settings.download_dir;}catch{toast('Không thay đổi thư mục tải.',true);}};
 const cancel=document.createElement('button');cancel.className='button danger-outline';cancel.textContent='Hủy';
 cancel.onclick=()=>{if(state.activeUpload){state.provider?.cancel();return;}state.stop=true;state.provider?.cancel();};$('progress-box').append(cancel);
-const multi=document.createElement('button');multi.className='button subtle';multi.textContent='Tải đã chọn';
+const multi=document.createElement('button');multi.id='download-selected';multi.className='button subtle bulk-action';multi.textContent='Tải đã chọn';multi.disabled=true;
 multi.onclick=()=>downloadSelected().catch(e=>toast(errorText(e),true));$('refresh-files').before(multi);
+const removeSelected=document.createElement('button');removeSelected.id='delete-selected';removeSelected.className='button danger-outline bulk-action';removeSelected.textContent='Xóa đã chọn';removeSelected.disabled=true;
+removeSelected.onclick=()=>deleteSelected().catch(e=>toast(errorText(e),true));multi.after(removeSelected);
 window.addEventListener('keydown',e=>{if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();$('file-search').focus();}if(e.key==='Escape')closePreview();});
 let depth=0;
 window.addEventListener('dragover',e=>{if(state.token&&e.dataTransfer?.types.includes('Files')){e.preventDefault();$('drop-overlay').hidden=false;}});
@@ -607,6 +654,12 @@ async function start(){
     const platform=await invoke('client_platform').catch(()=>'desktop');
     native=platform==='desktop';mobile=platform==='mobile';
     if(native)$('auth-title').textContent='Desktop';
+  }
+  if(mobile){
+    document.body.classList.add('native-mobile');
+    sessionStorage.removeItem(SESSION);
+    state.clearBiometric=await initBiometrics({call:mobileCall,api,backend:()=>state.api,session:()=>state.token,unlock,lock,
+      isBusy:()=>state.transferring||state.queue.length>0,notify:toast}).catch(()=>null);
   }
   if(native){
     let credential=await invoke('load_device').catch(()=>null);

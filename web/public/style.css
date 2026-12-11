@@ -51,6 +51,36 @@
 #progress-box>.button{margin-top:10px;font-size:12px;padding:7px 13px;min-height:32px}
 .setting-details #pending-tasks,.setting-details #device-list{max-height:250px;overflow:auto}
 .file-select{width:16px;height:16px;accent-color:var(--cyan);cursor:pointer}
+.file-select-cell,.file-select-heading{width:44px;text-align:center}
+.file-select-label{display:inline-grid;place-items:center;width:40px;height:40px;cursor:pointer}
+#biometric-login{margin-top:12px}
+@media(max-width:760px){
+  .auth-modal #auth-title,.auth-browser-help,.auth-modal .modal-footnote{display:none}
+  .auth-modal .auth-brand{margin-bottom:22px}
+  #page-files.active{display:flex;flex-direction:column}
+  #page-files>.searchbar{order:0;margin-bottom:10px;height:44px}
+  #page-files>.page-head{order:1;margin-bottom:10px}
+  #page-files>.page-head>div:first-child{display:none}
+  #page-files>.stats-strip{order:2}
+  #page-files>.breadcrumbs{order:3}
+  #page-files>.file-board{order:4}
+  #page-files .page-actions{margin-top:0;gap:6px}
+  #page-files .page-actions .button{flex:1 1 calc(33.333% - 6px);padding:8px 6px;font-size:12px;min-height:38px}
+  #page-files .page-actions .button svg{display:none}
+  #upload-button{order:0}#new-folder{order:1}#refresh-files{order:2}
+  #page-files .page-actions .bulk-action{flex-basis:calc(50% - 6px);order:3}
+  #page-files .stats-strip{grid-template-columns:minmax(0,.8fr) minmax(0,.8fr) minmax(0,1.4fr);gap:0;margin:0 0 10px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+  #page-files .stat{display:block;padding:8px 10px;border:0;border-right:1px solid var(--line);border-radius:0;background:none}
+  #page-files .stat:last-child{border-right:0}
+  #page-files .stat-icon{display:none}
+  #page-files .stat small{font-size:10px;margin-bottom:3px}
+  #page-files .stat strong{font-size:12px;overflow-wrap:anywhere;line-height:1.4}
+  .file-table td.file-select-cell{position:absolute;left:6px;bottom:7px;width:40px;padding:0!important}
+  .file-actions{min-height:40px;margin-left:44px}
+  .file-select{width:18px;height:18px}
+  .file-board-head{padding:12px 14px}
+  .mobile-header{margin-bottom:12px}
+}
 
 /* Desktop settings: wrap cleanly at every window width. */
 .page-head{flex-wrap:wrap}
