@@ -14,9 +14,10 @@ export async function initUpdates({invoke,isBusy,setBusy,notify,native}){
       candidate=await invoke('update_check');downloaded=false;
       install.hidden=!candidate;
       if(candidate){
+        const panel=$('update-panel');if(panel)panel.open=true;
         status.textContent=`Có bản ${candidate.version} · ${candidate.released_at}. Chỉ cập nhật khi hàng đợi đã hoàn tất.`;
         install.textContent='Tải và cập nhật';
-        if(silent)notify(`Có MiniShare ${candidate.version}. Vào Cài đặt để cập nhật.`);
+        if(silent)notify(`Có MiniShare ${candidate.version}. Vào Cài đặt → Ứng dụng để cập nhật.`);
       }else status.textContent='Bạn đang dùng bản mới nhất.';
     }catch{status.textContent='Chưa kiểm tra được bản mới. Bạn vẫn dùng bản hiện tại bình thường.';}
     finally{working=false;check.disabled=false;}

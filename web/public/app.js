@@ -4,6 +4,7 @@ import {PrivateCache} from './cache.js';
 import {orderRecovered} from './recovery.js';
 import {initUpdates} from './updates.js';
 import {initBiometrics} from './biometrics.js';
+import {formatTimestamp} from './time.js';
 
 const $=id=>document.getElementById(id),$$=selector=>[...document.querySelectorAll(selector)];
 const SESSION='minishare.mega.web-session';
@@ -18,11 +19,11 @@ async function foreground(start){
 }
 const state={token:'',api:localStorage.getItem('minishare.mega.api')||API_BASE,epoch:0,files:[],messages:[],
   cursor:0,before:null,more:false,folder:null,page:'files',provider:null,cache:null,journal:[],queue:[],
-  transferring:false,stop:false,quota:null,loaded:false,refreshing:false,recovering:false,previewUrl:null,selected:new Set()};
+   transferring:false,stop:false,quota:null,loaded:false,refreshing:false,recovering:false,previewUrl:null,selected:new Set(),selecting:false};
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icon=name=>`<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const size=n=>n>=1073741824?(n/1073741824).toFixed(1)+' GB':n>=1048576?(n/1048576).toFixed(1)+' MB':n>=1024?(n/1024).toFixed(1)+' KB':n+' B';
-const date=n=>new Date(n*1000).toLocaleString('vi-VN');
+const date=formatTimestamp;
 const isReady=f=>f.status==='ready';
 const fileById=id=>state.files.find(f=>f.id===id);
 function badge(f){
@@ -64,6 +65,7 @@ async function api(path,{method='GET',body,token=state.token,signal}={}){
   return value;
 }
 function showPage(page){
+  closeMenus();
   state.page=page;
   $$('.page').forEach(el=>{el.hidden=el.id!==`page-${page}`;el.classList.toggle('active',!el.hidden);});
   $$('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
@@ -98,21 +100,20 @@ function renderFiles(){
   const binaries=state.files.filter(f=>!f.is_folder),ready=binaries.filter(isReady);
   $('stat-total').textContent=binaries.length;$('stat-ready').textContent=ready.length;
   $('stat-size').textContent=state.quota?`${size(state.quota.used)} / ${size(state.quota.total)}`:size(ready.reduce((n,f)=>n+f.size,0));
+  $('storage-summary-value').textContent=state.quota?`${size(state.quota.used)} / ${size(state.quota.total)}`:
+    `${size(ready.reduce((n,f)=>n+f.size,0))} trong MiniShare`;
   $('file-summary').textContent=`${list.length} mục`;$('file-empty').hidden=list.length>0;
-  $('file-empty').querySelector('p').textContent='Chọn hoặc kéo thả tệp vào đây để tải trực tiếp lên MEGA.';
-  $('file-footer').textContent=`${ready.length} tệp đã đồng bộ · ${state.quota?'Quota toàn tài khoản MEGA':'Dung lượng metadata MiniShare'}`;
-  $('file-rows').innerHTML=list.map(f=>`<tr><td><div class="file-main">${badge(f)}<div class="file-info">
-    <strong ${f.is_folder?`data-action="open" data-id="${f.id}" role="button" tabindex="0"`:''} title="${esc(f.name)}">${esc(f.name)}</strong>
-    <small class="${isReady(f)?'':'pending'}">${f.is_folder?'Thư mục':isReady(f)?'Đã đồng bộ trên MEGA':'Đang xóa — có thể thử lại'}</small></div></div></td>
+  $('file-empty').querySelector('p').textContent=query?'Thử một tên khác hoặc xóa từ khóa tìm kiếm.':'Thêm tệp đầu tiên để dùng chung trên các thiết bị.';
+  $('file-empty').querySelector('h3').textContent=query?'Không tìm thấy tệp':'Kho tệp của bạn';
+  $('file-footer').textContent=`${ready.length} tệp sẵn sàng`;
+  $('file-rows').innerHTML=list.map((f,index)=>`<tr><td><div class="file-main"><span class="file-order" aria-label="Thứ tự ${index+1}">${String(index+1).padStart(2,'0')}</span>${badge(f)}<div class="file-info">
+    <button class="file-name" data-action="${f.is_folder?'open':state.selecting&&isReady(f)?'select':'menu'}" data-id="${f.id}" title="${esc(f.name)}">${esc(f.name)}</button>
+    <small class="file-detail" title="Thời gian Việt Nam · GMT+7">${f.is_folder?'Thư mục':`<span class="file-size">${size(f.size)}</span>`} · ${date(f.updated_at)}</small>
+    ${!isReady(f)?'<small class="file-pending">Chưa sẵn sàng · cần đối soát</small>':''}</div></div></td>
     <td>${f.is_folder?'—':size(f.size)}</td><td>${date(f.updated_at)}</td><td><div class="file-actions">
-    ${f.is_folder?`<button class="icon-button cyan" data-action="open" data-id="${f.id}" title="Mở thư mục">${icon('files')}</button>`:
-      `<button class="icon-button preview-action" data-action="preview" data-id="${f.id}" title="Xem trước" ${!isReady(f)?'disabled':''}>${icon('eye')}</button>
-       <button class="icon-button cyan" data-action="download" data-id="${f.id}" title="Tải xuống" ${!isReady(f)?'disabled':''}>${icon('download')}</button>
-       <button class="icon-button" data-action="attach" data-id="${f.id}" title="Đính kèm vào Chat" ${!isReady(f)?'disabled':''}>${icon('paperclip')}</button>`}
-    <button class="icon-button" data-action="rename" data-id="${f.id}" title="Đổi tên">${icon('file')}</button>
-    <button class="icon-button" data-action="move" data-id="${f.id}" title="Di chuyển">${icon('files')}</button>
-    <button class="icon-button delete" data-action="delete" data-id="${f.id}" title="Xóa">${icon('trash')}</button></div></td><td class="file-select-cell">
-    ${!f.is_folder&&isReady(f)?`<label class="file-select-label"><input type="checkbox" class="file-select" data-select="${f.id}" aria-label="Chọn ${esc(f.name)}" ${state.selected.has(f.id)?'checked':''}></label>`:''}</td></tr>`).join('');
+    <button class="icon-button more-button" data-action="menu" data-id="${f.id}" aria-label="Tùy chọn cho ${esc(f.name)}" aria-haspopup="menu" aria-expanded="false">⋮</button>
+    </div></td><td class="file-select-cell">
+    ${state.selecting&&!f.is_folder&&isReady(f)?`<label class="file-select-label"><input type="checkbox" class="file-select" data-select="${f.id}" aria-label="Chọn ${esc(f.name)}" ${state.selected.has(f.id)?'checked':''}></label>`:''}</td></tr>`).join('');
   updateSelectedActions();
   const crumbs=[{id:null,name:'Tất cả tệp'}];let f=fileById(state.folder),seen=new Set(),chain=[];
   while(f&&!seen.has(f.id)){seen.add(f.id);chain.unshift({id:f.id,name:f.name});f=fileById(f.parent_id);}crumbs.push(...chain);
@@ -123,9 +124,63 @@ function renderFiles(){
 }
 function updateSelectedActions(){
   const count=state.files.filter(f=>state.selected.has(f.id)&&!f.is_folder&&isReady(f)).length;
-  for(const [id,label] of [['download-selected','Tải đã chọn'],['delete-selected','Xóa đã chọn']]){
-    const button=$(id);if(button){button.textContent=count?`${label} (${count})`:label;button.disabled=count===0;}
+  for(const id of ['download-selected','delete-selected'])$(id).disabled=count===0;
+  $('selection-count').textContent=count?`Đã chọn ${count} tệp`:'Chưa chọn tệp';
+  $('selection-bar').hidden=!state.selecting;
+  $('selection-toggle').hidden=state.selecting;
+  $('selection-toggle').disabled=!state.files.some(f=>!f.is_folder&&isReady(f));
+}
+function setSelecting(enabled,render=true){
+  state.selecting=enabled;
+  if(!enabled)state.selected.clear();
+  $('page-files').classList.toggle('selecting',enabled);
+  if(render)renderFiles();else updateSelectedActions();
+}
+function closeFileMenu(restoreFocus=false){
+  $('file-menu').hidden=true;
+  if(state.menuAnchor){
+    state.menuAnchor.setAttribute('aria-expanded','false');
+    if(restoreFocus&&state.menuAnchor.isConnected)state.menuAnchor.focus();
   }
+  state.menuAnchor=null;
+}
+function closeMenus(){
+  closeFileMenu();
+  $('add-menu').hidden=true;$('add-menu-trigger').setAttribute('aria-expanded','false');
+}
+function openFileMenu(file,anchor){
+  closeMenus();state.menuAnchor=anchor;
+  const actions=file.is_folder?[['open','Mở thư mục','files']]:
+    [['preview','Xem trước','eye'],['download','Tải xuống','download'],['attach','Đính kèm Chat','paperclip'],['select','Chọn tệp','check']];
+  actions.push(['rename','Đổi tên','file'],['move','Di chuyển','files'],['delete','Xóa tệp','trash']);
+  const menu=$('file-menu');
+  menu.innerHTML=actions.map(([action,label,glyph])=>`<button role="menuitem" class="${action==='delete'?'delete':''}" data-action="${action}" data-id="${file.id}" ${['preview','download','attach','select'].includes(action)&&!isReady(file)?'disabled':''}>${icon(glyph)}${label}</button>`).join('');
+  menu.hidden=false;anchor.setAttribute('aria-expanded','true');
+  const rect=anchor.getBoundingClientRect();
+  menu.style.left=Math.max(8,Math.min(rect.right-menu.offsetWidth,window.innerWidth-menu.offsetWidth-8))+'px';
+  menu.style.top=Math.max(8,Math.min(rect.bottom+6,window.innerHeight-menu.offsetHeight-8))+'px';
+  menu.querySelector('button:not(:disabled)')?.focus();
+}
+function fileAction(action,file,anchor){
+  if(action==='menu'){openFileMenu(file,anchor);return;}
+  closeMenus();
+  if(action==='open'){state.folder=file.id;renderFiles();return;}
+  if(action==='select'){
+    if(file.is_folder||!isReady(file))return;
+    state.selected.has(file.id)?state.selected.delete(file.id):state.selected.add(file.id);
+    setSelecting(true);return;
+  }
+  if(action==='download'){download(file);return;}
+  const fn={preview,attach:()=>attach(file.id),delete:removeFile,rename,move}[action];
+  if(fn)Promise.resolve(fn(file)).catch(e=>toast(errorText(e),true));
+}
+function settingsTab(tab,focus=false){
+  $$('[data-settings-tab]').forEach(button=>{
+    const active=button.dataset.settingsTab===tab;
+    button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;
+    if(active&&focus)button.focus();
+  });
+  $$('.settings-group').forEach(group=>{group.hidden=group.id!==`settings-${tab}`;});
 }
 function renderChat(){
   $('chat-empty').hidden=state.messages.length>0;
@@ -233,7 +288,7 @@ async function unlock(token){
   sessionStorage.setItem(SESSION,token);
   $('auth-modal').hidden=true;$('app-shell').hidden=false;$('app-shell').inert=false;$('mobile-nav').hidden=false;
   $('status-dot').classList.add('online');$('connection-label').textContent='Đã mở khóa';
-  $('mobile-status').textContent='MiniShare online';
+  $('mobile-status').textContent='Đã kết nối';
   $('mega-info').textContent=storageError?'MEGA chưa kết nối. Kiểm tra mạng hoặc liên kết lại.':'Đã liên kết MEGA; không cần đăng nhập MEGA khi sử dụng hằng ngày.';
   renderFiles();renderChat();renderTasks();showPage(state.page);
   if(native){
@@ -253,6 +308,7 @@ async function lock(revoke=true){
   sessionStorage.removeItem(SESSION);
   closePreview();for(const id of ['attach-modal','confirm-modal'])$(id).hidden=true;
   state.cancelConfirmation?.();
+  state.resetSelection?.();
   $('app-shell').hidden=true;$('app-shell').inert=true;$('mobile-nav').hidden=true;
   $('auth-modal').hidden=false;$('auth-password').value='';$('file-rows').replaceChildren();$('chat-messages').replaceChildren();
   $('progress-box').hidden=true;renderTasks();
@@ -564,8 +620,8 @@ for(const id of ['refresh-files','refresh-chat'])$(id).onclick=async()=>{
     toast('Đã làm mới metadata.');
   }catch(e){toast(errorText(e),true);}
 };
-for(const id of ['upload-button','empty-upload'])$(id).onclick=()=>chooseFiles().catch(e=>toast(errorText(e),true));
-$('new-folder').onclick=()=>createFolder().catch(e=>toast(errorText(e),true));
+for(const id of ['upload-button','empty-upload'])$(id).onclick=()=>{closeMenus();chooseFiles().catch(e=>toast(errorText(e),true));};
+$('new-folder').onclick=()=>{closeMenus();createFolder().catch(e=>toast(errorText(e),true));};
 $('chat-attach').onclick=()=>{renderAttach();$('attach-modal').hidden=false;};
 for(const id of ['close-attach','attach-cancel'])$(id).onclick=()=>{$('attach-modal').hidden=true;};
 $('attach-upload').onclick=()=>{$('attach-modal').hidden=true;chooseFiles(true).catch(e=>toast(errorText(e),true));};
@@ -577,14 +633,18 @@ $('file-picker').onchange=e=>{
 };
 $('file-rows').onclick=e=>{
   const b=e.target.closest('[data-action]');if(!b)return;const f=fileById(b.dataset.id);if(!f)return;
-  const action=b.dataset.action;
-  if(action==='open'){state.folder=f.id;renderFiles();return;}
-  if(action==='download'){download(f);return;}
-  const fn={preview,attach:()=>attach(f.id),delete:removeFile,rename,move}[action];
-  if(fn)Promise.resolve(fn(f)).catch(err=>toast(errorText(err),true));
+  fileAction(b.dataset.action,f,b);
 };
 $('file-rows').onchange=e=>{const id=e.target.dataset.select;if(id){if(e.target.checked)state.selected.add(id);else state.selected.delete(id);updateSelectedActions();}};
-$('file-rows').onkeydown=e=>{if(e.key==='Enter')e.target.closest('[data-action="open"]')?.click();};
+$('file-menu').onclick=e=>{const b=e.target.closest('[data-action]'),f=b&&fileById(b.dataset.id);if(f)fileAction(b.dataset.action,f,b);};
+$('file-menu').onkeydown=e=>{
+  const buttons=[...$('file-menu').querySelectorAll('button:not(:disabled)')],index=buttons.indexOf(document.activeElement);
+  if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
+    e.preventDefault();
+    const next=e.key==='Home'?0:e.key==='End'?buttons.length-1:(index+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;
+    buttons[next]?.focus();
+  }
+};
 $('chat-messages').onclick=e=>{
   const b=e.target.closest('[data-chat]');if(!b)return;const m=state.messages.find(m=>m.id===b.dataset.id);if(!m)return;
   const file=fileById(m.file_id);
@@ -617,11 +677,38 @@ $('refresh-devices').onclick=()=>listDevices().catch(e=>toast(errorText(e),true)
 $('choose-download-folder').onclick=async()=>{try{const settings=await invoke('choose_download_dir');$('download-folder').textContent=settings.download_dir;}catch{toast('Không thay đổi thư mục tải.',true);}};
 const cancel=document.createElement('button');cancel.className='button danger-outline';cancel.textContent='Hủy';
 cancel.onclick=()=>{if(state.activeUpload){state.provider?.cancel();return;}state.stop=true;state.provider?.cancel();};$('progress-box').append(cancel);
-const multi=document.createElement('button');multi.id='download-selected';multi.className='button subtle bulk-action';multi.textContent='Tải đã chọn';multi.disabled=true;
-multi.onclick=()=>downloadSelected().catch(e=>toast(errorText(e),true));$('refresh-files').before(multi);
-const removeSelected=document.createElement('button');removeSelected.id='delete-selected';removeSelected.className='button danger-outline bulk-action';removeSelected.textContent='Xóa đã chọn';removeSelected.disabled=true;
-removeSelected.onclick=()=>deleteSelected().catch(e=>toast(errorText(e),true));multi.after(removeSelected);
-window.addEventListener('keydown',e=>{if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();$('file-search').focus();}if(e.key==='Escape')closePreview();});
+$('download-selected').onclick=()=>downloadSelected().catch(e=>toast(errorText(e),true));
+$('delete-selected').onclick=()=>deleteSelected().catch(e=>toast(errorText(e),true));
+$('selection-toggle').onclick=()=>setSelecting(true);
+$('cancel-selection').onclick=()=>setSelecting(false);
+state.resetSelection=()=>{closeMenus();setSelecting(false,false);};
+$('add-menu-trigger').onclick=()=>{
+  const open=$('add-menu').hidden;closeMenus();$('add-menu').hidden=!open;$('add-menu-trigger').setAttribute('aria-expanded',String(open));
+};
+$('header-refresh').onclick=()=>$('refresh-files').click();
+$('header-lock').onclick=()=>$('disconnect').click();
+$('theme-choice').value=window.MiniShareTheme?.choice||'system';
+$('theme-choice').onchange=e=>window.MiniShareTheme?.set(e.target.value);
+$$('[data-settings-tab]').forEach(button=>button.onclick=()=>settingsTab(button.dataset.settingsTab));
+document.querySelector('.settings-tabs').onkeydown=e=>{
+  if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;
+  e.preventDefault();const tabs=$$('[data-settings-tab]'),index=tabs.indexOf(document.activeElement);
+  const next=e.key==='Home'?0:e.key==='End'?tabs.length-1:(index+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+  settingsTab(tabs[next].dataset.settingsTab,true);
+};
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.add-controls')){$('add-menu').hidden=true;$('add-menu-trigger').setAttribute('aria-expanded','false');}
+  if(!e.target.closest('#file-menu,[data-action="menu"]'))closeFileMenu();
+});
+window.addEventListener('scroll',()=>closeFileMenu(),true);
+window.addEventListener('resize',()=>closeMenus());
+window.addEventListener('keydown',e=>{
+  if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();$('file-search').focus();}
+  if(e.key==='Escape'&&!e.defaultPrevented){
+    if(!$('file-menu').hidden){closeFileMenu(true);return;}
+    closeMenus();closePreview();if(state.selecting)setSelecting(false);
+  }
+});
 let depth=0;
 window.addEventListener('dragover',e=>{if(state.token&&e.dataTransfer?.types.includes('Files')){e.preventDefault();$('drop-overlay').hidden=false;}});
 window.addEventListener('dragenter',()=>{depth++;});
@@ -657,9 +744,13 @@ async function start(){
   }
   if(mobile){
     document.body.classList.add('native-mobile');
+    $('download-folder').textContent='Downloads / MiniShare';
     sessionStorage.removeItem(SESSION);
-    state.clearBiometric=await initBiometrics({call:mobileCall,api,backend:()=>state.api,session:()=>state.token,unlock,lock,
+    const biometrics=await initBiometrics({call:mobileCall,api,backend:()=>state.api,session:()=>state.token,unlock,lock,
       isBusy:()=>state.transferring||state.queue.length>0,notify:toast}).catch(()=>null);
+    state.clearBiometric=biometrics?.clear;
+    await biometrics?.autoLogin();
+    if(state.token)return;
   }
   if(native){
     let credential=await invoke('load_device').catch(()=>null);

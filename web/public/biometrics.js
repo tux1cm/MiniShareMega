@@ -10,7 +10,7 @@ export async function initBiometrics({call,api,backend,session,unlock,lock,isBus
     $('disable-biometric').hidden=!status.enabled;
     $('biometric-login').hidden=!status.enabled||!status.supported;
     $('biometric-status').textContent=status.enabled
-      ?'Đã bật. Khi khởi động lại ứng dụng, dùng sinh trắc học hoặc nhập mật khẩu.'
+      ?'Đã bật. Tự hiện xác thực khi khởi động ứng dụng; vẫn có thể dùng mật khẩu.'
       :status.supported?'Bật sau khi đăng nhập bằng mật khẩu. Chỉ lưu token thiết bị đã mã hóa, không lưu mật khẩu.'
       :'Thiết bị chưa có sinh trắc học đủ an toàn hoặc chưa đăng ký vân tay/khuôn mặt. Bạn vẫn dùng mật khẩu bình thường.';
     return status;
@@ -65,6 +65,11 @@ export async function initBiometrics({call,api,backend,session,unlock,lock,isBus
     catch{notify('Đã khóa ứng dụng. Kiểm tra mạng để thu hồi thiết bị nếu cần.',true);}
     finally{working=false;}
   };
-  await refresh();
-  return clear;
+  const initial=await refresh();
+  let autoAttempted=false;
+  return {clear,autoLogin:async()=>{
+    if(autoAttempted)return;
+    autoAttempted=true;
+    if(initial.enabled&&initial.supported)await $('biometric-login').onclick();
+  }};
 }

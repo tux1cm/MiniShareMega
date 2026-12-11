@@ -7,6 +7,7 @@
   <meta name="description" content="MiniShare — file riêng tư MEGA, Chat và metadata qua Neon" />
   <link rel="icon" href="./assets/minishare.ico" />
   <link rel="manifest" href="./manifest.webmanifest" />
+  <script src="./theme.js"></script>
   <link rel="stylesheet" href="./style.css" />
   <title>MiniShare • MEGA</title>
 </head>
@@ -32,6 +33,7 @@
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v5h5M8 13h8M8 17h8"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
     <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
   </svg>
 
   <div class="app-shell" id="app-shell" hidden inert>
@@ -41,7 +43,7 @@
         <div><strong>MiniShare</strong><span>NEON / MEGA</span></div>
       </div>
       <nav class="side-nav" aria-label="Điều hướng">
-        <button class="nav-button active" data-page="files"><svg><use href="#i-files"/></svg><span>Tệp của tôi</span></button>
+        <button class="nav-button active" data-page="files"><svg><use href="#i-files"/></svg><span>Tệp</span></button>
         <button class="nav-button" data-page="chat"><svg><use href="#i-chat"/></svg><span>Trò chuyện</span><b id="chat-count" class="nav-count" hidden>0</b></button>
       </nav>
       <div class="side-bottom">
@@ -52,16 +54,18 @@
     </aside>
 
     <main class="main">
-      <div class="mobile-header"><div class="mobile-brand"><img src="./assets/minishare.png" alt=""/> MiniShare</div><div id="mobile-status" class="mobile-badge">Chưa kết nối</div></div>
+      <header class="app-topbar"><div class="mobile-brand"><img src="./assets/minishare.png" alt=""/> MiniShare</div><div class="topbar-actions"><button id="header-refresh" class="icon-button" aria-label="Làm mới"><svg><use href="#i-refresh"/></svg></button><button id="header-lock" class="icon-button" aria-label="Khóa MiniShare"><svg><use href="#i-lock"/></svg></button></div></header>
       <section class="page active" id="page-files" aria-labelledby="title-files">
-        <header class="page-head">
-          <div><div class="eyebrow">KHÔNG GIAN CỦA BẠN</div><h1 id="title-files">Tệp của tôi</h1><p>File riêng tư trên MEGA · Chat và metadata qua Neon Functions</p></div>
-          <div class="page-actions"><button id="new-folder" class="button subtle"><svg><use href="#i-files"/></svg><span>Thư mục mới</span></button><button id="refresh-files" class="button subtle"><svg><use href="#i-refresh"/></svg><span>Làm mới</span></button><button id="upload-button" class="button primary"><svg><use href="#i-upload"/></svg><span>Tải tệp lên</span></button></div>
+        <h1 id="title-files" class="sr-only">Tệp</h1>
+        <header class="files-toolbar">
+          <div class="searchbar"><svg><use href="#i-search"/></svg><input id="file-search" type="search" placeholder="Tìm tệp hoặc thư mục..." autocomplete="off" aria-label="Tìm kiếm tệp" /><kbd>Ctrl K</kbd></div>
+          <div class="add-controls"><button id="add-menu-trigger" class="button primary" aria-label="Thêm tệp hoặc thư mục" aria-expanded="false" aria-controls="add-menu"><span aria-hidden="true">＋</span><span>Thêm</span></button><div id="add-menu" class="popover" hidden><button id="upload-button"><svg><use href="#i-upload"/></svg>Tải tệp lên</button><button id="new-folder"><svg><use href="#i-files"/></svg>Tạo thư mục</button></div></div>
+          <button id="refresh-files" hidden>Làm mới</button>
         </header>
-        <div class="stats-strip"><div class="stat"><span class="stat-icon blue"><svg><use href="#i-files"/></svg></span><div><small>Tổng số tệp</small><strong id="stat-total">—</strong></div></div><div class="stat"><span class="stat-icon green"><svg><use href="#i-check"/></svg></span><div><small>Đã đồng bộ</small><strong id="stat-ready">—</strong></div></div><div class="stat"><span class="stat-icon cyan"><svg><use href="#i-upload"/></svg></span><div><small>Dung lượng</small><strong id="stat-size">—</strong></div></div></div>
+        <div id="storage-summary" class="storage-summary" aria-label="Dung lượng MEGA"><span>Dung lượng MEGA</span><strong id="storage-summary-value">Đang kiểm tra…</strong></div>
         <div id="breadcrumbs" class="breadcrumbs"></div>
-        <div class="searchbar"><svg><use href="#i-search"/></svg><input id="file-search" type="search" placeholder="Tìm tệp theo tên..." autocomplete="off" aria-label="Tìm kiếm tệp" /><kbd>Ctrl K</kbd></div>
-        <div class="file-board"><div class="file-board-head"><strong>Danh sách tệp</strong><span id="file-summary">Đang chờ kết nối</span></div><div class="table-scroll"><table class="file-table"><thead><tr><th>TÊN TỆP</th><th>KÍCH THƯỚC</th><th>CẬP NHẬT</th><th>THAO TÁC</th><th class="file-select-heading">CHỌN</th></tr></thead><tbody id="file-rows"></tbody></table></div><div id="file-empty" class="empty-state" hidden><span class="empty-icon"><svg><use href="#i-files"/></svg></span><h3>Chưa có tệp</h3><p>Chọn hoặc kéo thả tệp để tải trực tiếp lên MEGA.</p><button id="empty-upload" class="button primary"><svg><use href="#i-upload"/></svg> Chọn tệp</button></div><div class="board-footer"><span id="file-footer">Đang chờ dữ liệu</span><span class="kbd-tip">Kéo thả • Ctrl+V tệp/ảnh</span></div></div>
+        <div id="selection-bar" class="selection-bar" hidden><span id="selection-count" role="status">Chưa chọn tệp</span><button id="cancel-selection" class="button quiet">Hủy</button><button id="download-selected" class="button subtle" disabled><svg><use href="#i-download"/></svg>Tải xuống</button><button id="delete-selected" class="button danger-outline" disabled><svg><use href="#i-trash"/></svg>Xóa</button></div>
+        <div class="file-board"><div class="file-board-head"><span id="file-summary">Đang chờ kết nối</span><button id="selection-toggle" class="button quiet">Chọn</button></div><div class="table-scroll"><table class="file-table"><thead><tr><th>TÊN TỆP</th><th>KÍCH THƯỚC</th><th>CẬP NHẬT (GMT+7)</th><th><span class="sr-only">Tùy chọn</span></th><th class="file-select-heading">CHỌN</th></tr></thead><tbody id="file-rows"></tbody></table></div><div id="file-empty" class="empty-state" hidden><span class="empty-icon"><svg><use href="#i-files"/></svg></span><h3>Kho tệp của bạn</h3><p>Thêm tệp đầu tiên để dùng chung trên các thiết bị.</p><button id="empty-upload" class="button primary"><svg><use href="#i-upload"/></svg> Tải tệp lên</button></div><div class="board-footer"><span id="file-footer">Đang chờ dữ liệu</span><span class="time-zone">GMT+7</span></div></div>
       </section>
 
       <section class="page chat-page" id="page-chat" aria-labelledby="title-chat" hidden>
@@ -70,26 +74,35 @@
       </section>
 
       <section class="page" id="page-settings" aria-labelledby="title-settings" hidden>
-        <header class="page-head"><div><div class="eyebrow">CÁ NHÂN HÓA</div><h1 id="title-settings">Cài đặt</h1><p>MiniShare · quản lý phiên và truyền dữ liệu</p></div></header>
-        <div class="settings-list">
+        <header class="page-head"><h1 id="title-settings">Cài đặt</h1></header>
+        <div class="settings-tabs" role="tablist" aria-label="Nhóm cài đặt"><button id="tab-security" role="tab" data-settings-tab="security" aria-controls="settings-security" aria-selected="true">Bảo mật</button><button id="tab-storage" role="tab" data-settings-tab="storage" aria-controls="settings-storage" aria-selected="false" tabindex="-1">Lưu trữ</button><button id="tab-app" role="tab" data-settings-tab="app" aria-controls="settings-app" aria-selected="false" tabindex="-1">Ứng dụng</button></div>
+        <div class="settings-list settings-group" id="settings-security" role="tabpanel" aria-labelledby="tab-security">
           <div class="setting-card setting-card-stack" id="biometric-card" hidden><span class="setting-icon"><svg><use href="#i-logout"/></svg></span><div class="setting-details"><h3>Đăng nhập sinh trắc học</h3><p id="biometric-status">Dùng vân tay/khuôn mặt được Android hỗ trợ. Không lưu mật khẩu MiniShare.</p><div class="note-actions"><button id="enable-biometric" class="button subtle">Bật sinh trắc học</button><button id="disable-biometric" class="button danger-outline" hidden>Tắt sinh trắc học</button></div></div></div>
-          <div class="setting-card setting-card-stack"><span class="setting-icon"><svg><use href="#i-refresh"/></svg></span><div class="setting-details"><h3>Phiên bản và cập nhật</h3><p id="app-version">MiniShare</p><p id="update-status" role="status">Đang kiểm tra phiên bản…</p><div class="note-actions"><button id="check-update" class="button subtle">Kiểm tra cập nhật</button><button id="install-update" class="button primary" hidden>Tải và cập nhật</button></div><p>Giữ bản mới nhất và 2 bản trước trên GitHub Releases. Không đổi dữ liệu Neon/MEGA.</p></div></div>
+          <details class="setting-card expandable"><summary>Thiết bị đã ghi nhớ<small>Quản lý quyền đăng nhập</small></summary><div class="setting-body"><p>Thu hồi quyền mở tự động của từng thiết bị. Không xóa tệp.</p><div id="device-list"></div><button id="refresh-devices" class="button subtle">Làm mới danh sách</button></div></details>
+          <div class="setting-card"><div class="setting-details"><h3>Khóa / đăng xuất</h3><p>Ẩn dữ liệu và thu hồi phiên trên thiết bị này.</p></div><button id="disconnect" class="button danger-outline">Khóa</button></div>
+        </div>
+        <div class="settings-list settings-group" id="settings-storage" role="tabpanel" aria-labelledby="tab-storage" hidden>
+          <div class="stats-strip"><div class="stat"><small>Tệp</small><strong id="stat-total">—</strong></div><div class="stat"><small>Sẵn sàng</small><strong id="stat-ready">—</strong></div><div class="stat"><small>MEGA đã dùng</small><strong id="stat-size">—</strong></div></div>
+          <div class="setting-card"><div class="setting-details"><h3>Thư mục tải xuống</h3><p id="download-folder">Theo cài đặt trình duyệt.</p></div><button id="choose-download-folder" class="button subtle" hidden>Chọn</button></div>
+          <details class="setting-card expandable"><summary>Kết nối MEGA<small>Tệp truyền trực tiếp</small></summary><div class="setting-body"><p id="mega-info">Đang kiểm tra liên kết.</p><p>Hạn mức MEGA có thể làm tác vụ phải chờ. Không tự nâng gói trả phí.</p><button id="relink-mega" class="button subtle">Liên kết lại</button></div></details>
+          <details class="setting-card expandable" id="task-panel"><summary>Hàng đợi và khôi phục<small id="task-summary">Không có tác vụ.</small></summary><div class="setting-body"><div id="pending-tasks"></div><button id="retry-tasks" class="button subtle">Đối soát / thử lại</button></div></details>
+        </div>
+        <div class="settings-list settings-group" id="settings-app" role="tabpanel" aria-labelledby="tab-app" hidden>
+          <div class="setting-card" id="appearance-card"><div class="setting-details"><h3>Giao diện</h3><p>Chọn cách MiniShare hiển thị.</p></div><select id="theme-choice" aria-label="Giao diện"><option value="system">Theo hệ thống</option><option value="light">Sáng</option><option value="dark">Tối</option></select></div>
+          <details class="setting-card expandable" id="update-panel"><summary>Phiên bản và cập nhật<small id="app-version">MiniShare</small></summary><div class="setting-body"><p id="update-status" role="status">Đang kiểm tra phiên bản…</p><div class="note-actions"><button id="check-update" class="button subtle">Kiểm tra cập nhật</button><button id="install-update" class="button primary" hidden>Tải và cập nhật</button></div></div></details>
           <div class="setting-card desktop-only" id="desktop-window-card" hidden><span class="setting-icon"><svg><use href="#i-settings"/></svg></span><div class="setting-details"><h3>Cửa sổ Desktop</h3><label class="setting-check" for="close-to-tray"><input id="close-to-tray" type="checkbox"/><span><strong>Thu xuống khay hệ thống khi bấm X</strong><small>Mở lại bằng biểu tượng MiniShare ở khay hệ thống (có thể nằm trong mục ^). Bỏ tick nếu muốn bấm X thoát hẳn.</small></span></label></div></div>
-          <div class="setting-card"><span class="setting-icon"><svg><use href="#i-download"/></svg></span><div class="setting-details"><h3>Thư mục tải xuống</h3><p id="download-folder">Web tải theo cài đặt trình duyệt. File lớn cần chọn nơi lưu.</p></div><button id="choose-download-folder" class="button subtle" hidden>Chọn thư mục</button></div>
           <div class="setting-card setting-card-stack desktop-only" id="desktop-note-card" hidden><span class="setting-icon"><svg><use href="#i-file"/></svg></span><div class="setting-details"><h3>Ghi chú của tôi</h3><p>Lưu trên máy này để không quên tài khoản hoặc việc cần làm.</p><textarea id="settings-note" class="settings-note" rows="4" maxlength="4000" placeholder="Nhập ghi chú..."></textarea><div class="note-actions"><button id="save-note" class="button subtle">Lưu ghi chú</button><span id="note-status" class="note-status" role="status"></span></div></div></div>
-          <div class="setting-card"><span class="setting-icon"><svg><use href="#i-alert"/></svg></span><div class="setting-details"><h3>MEGA riêng tư</h3><p id="mega-info">Đang kiểm tra liên kết.</p><p>File truyền trực tiếp với MEGA. Hạn mức Free có thể làm tác vụ phải chờ; không tự nâng gói trả phí.</p></div><button id="relink-mega" class="button subtle">Liên kết lại</button></div>
-          <div class="setting-card"><span class="setting-icon"><svg><use href="#i-upload"/></svg></span><div class="setting-details"><h3>Tác vụ đang chờ</h3><p id="task-summary">Không có tác vụ.</p><div id="pending-tasks"></div></div><button id="retry-tasks" class="button subtle">Đối soát / thử lại</button></div>
-          <div class="setting-card"><span class="setting-icon"><svg><use href="#i-link"/></svg></span><div class="setting-details"><h3>Thiết bị Desktop đã ghi nhớ</h3><p>Thu hồi quyền mở tự động của từng máy. Không xóa file.</p><div id="device-list"></div></div><button id="refresh-devices" class="button subtle">Làm mới</button></div>
-          <div class="setting-card"><span class="setting-icon"><svg><use href="#i-logout"/></svg></span><div class="setting-details"><h3>Khóa MiniShare</h3><p>Ẩn dữ liệu và xóa quyền trong bộ nhớ tab. F5 giữ phiên nếu chưa khóa; Desktop đã ghi nhớ mở tự động lần sau.</p></div><button id="disconnect" class="button danger-outline">Khóa / đăng xuất</button></div>
         </div>
       </section>
+      <div class="sync-strip"><span class="tiny-dot"></span><span id="mobile-status">Chưa kết nối</span></div>
     </main>
   </div>
+  <div id="file-menu" class="popover file-menu" role="menu" aria-label="Thao tác tệp" hidden></div>
 
   <nav class="mobile-nav" id="mobile-nav" aria-label="Điều hướng di động" hidden><button data-page="files" class="active"><svg><use href="#i-files"/></svg><span>Tệp</span></button><button data-page="chat"><svg><use href="#i-chat"/></svg><span>Trò chuyện</span></button><button data-page="settings"><svg><use href="#i-settings"/></svg><span>Cài đặt</span></button></nav>
   <input id="file-picker" type="file" multiple hidden />
 
-  <div class="drop-overlay" id="drop-overlay" hidden><div><svg><use href="#i-upload"/></svg><strong>Thả tệp để tải lên Neon</strong><small>Dùng chung dung lượng Storage 5 GB</small></div></div>
+  <div class="drop-overlay" id="drop-overlay" hidden><div><svg><use href="#i-upload"/></svg><strong>Thả tệp để tải lên MEGA</strong><small>Tệp truyền trực tiếp, không qua máy chủ MiniShare</small></div></div>
   <div class="modal-cover" id="auth-modal"><div class="modal auth-modal" role="dialog" aria-modal="true" aria-label="Đăng nhập MiniShare"><div class="auth-brand"><img src="./assets/minishare.png" alt="" class="auth-logo"/><strong>MiniShare</strong></div><h2 id="auth-title">Web</h2><p class="auth-browser-help">Truy cập tệp và trò chuyện MiniShare từ trình duyệt.</p><form id="auth-form"><label for="auth-password">Mật khẩu</label><input id="auth-password" type="password" minlength="6" placeholder="Nhập mật khẩu MiniShare" autocomplete="current-password" required/><div id="auth-error" class="form-error" role="alert" hidden></div><button type="submit" id="auth-submit" class="button primary full">Đăng nhập</button></form><button id="biometric-login" class="button subtle full" hidden>Đăng nhập bằng sinh trắc học</button><div class="modal-footnote">F5 vẫn giữ phiên. Đóng tab và mở tab mới sẽ yêu cầu đăng nhập lại.</div><p id="setup-hint" hidden>Chưa cấu hình hệ thống. <a href="./setup.html">Chủ ứng dụng cấu hình một lần</a>.</p></div></div>
   <div class="modal-cover" id="attach-modal" hidden><div class="modal attach-modal" role="dialog" aria-modal="true" aria-labelledby="attach-title"><div class="modal-title"><div><h2 id="attach-title">Chọn tệp đính kèm</h2><p>Chọn tệp đã có trên Neon, không upload lại.</p></div><button class="icon-button" id="close-attach" aria-label="Đóng"><svg><use href="#i-close"/></svg></button></div><div class="modal-search"><svg><use href="#i-search"/></svg><input id="attach-search" type="search" placeholder="Tìm tệp trên Neon..."/></div><div class="attach-list" id="attach-list"></div><div class="attach-modal-footer"><button class="button subtle" id="attach-upload">+ Tải tệp mới</button><button class="button subtle" id="attach-cancel">Hủy</button></div></div></div>
   <div class="modal-cover" id="preview-modal" hidden><div class="modal preview-modal" role="dialog" aria-modal="true" aria-labelledby="preview-heading"><div class="preview-heading"><div class="preview-heading-text"><h2 id="preview-heading">Xem trước tệp</h2><strong id="preview-name"></strong><small id="preview-type"></small></div><button class="icon-button" id="preview-close" title="Đóng" aria-label="Đóng xem trước"><svg><use href="#i-close"/></svg></button></div><div id="preview-body" class="preview-body"></div><div class="preview-footer"><span>Chỉ xem tệp trong MiniShare, không chỉnh sửa dữ liệu Neon.</span><button id="preview-download" class="button primary"><svg><use href="#i-download"/></svg> Tải xuống</button></div></div></div>

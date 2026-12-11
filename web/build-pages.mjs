@@ -6,7 +6,7 @@ const directory=path.dirname(fileURLToPath(import.meta.url));
 export const publicFiles=[
   'index.html','style.css','app.js','storage.js','cache.js','config.js','protocol.js',
   'mega-tree.js','recovery.js','relink.html','relink.js','probe.css',
-  'manifest.webmanifest','sw.js','updates.js','version.json','biometrics.js'
+  'manifest.webmanifest','sw.js','updates.js','version.json','biometrics.js','theme.js','time.js'
 ];
 export function publicBackend(value){
   const url=new URL(value);

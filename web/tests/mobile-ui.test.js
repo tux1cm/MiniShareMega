@@ -24,11 +24,26 @@ test('Bulk delete confirms once, continues after failure, and does nothing on ca
 test('Mobile has compact layout, separate checkbox cell, and no browser help',async()=>{
   const css=await readFile(new URL('../public/style.css',import.meta.url),'utf8');
   const app=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
-  assert.match(css,/\.auth-modal #auth-title,\.auth-browser-help,\.auth-modal \.modal-footnote\{display:none\}/);
-  assert.match(css,/#page-files>\.searchbar\{order:0/);
-  assert.match(css,/td\.file-select-cell\{position:absolute;left:6px;bottom:7px/);
-  assert.match(app,/id='delete-selected'/);
+  const html=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
+  assert.match(css,/#auth-title,\.auth-browser-help\{display:none\}/);
+  assert.match(css,/\.selecting \.file-table td\.file-select-cell\{display:block;position:absolute;left:12px;bottom:4px/);
+  assert.ok(html.indexOf('id="file-search"')<html.indexOf('id="add-menu-trigger"'));
+  assert.match(html,/id="delete-selected"/);
   assert.match(app,/state\.cancelConfirmation\?\.\(\)/);
+});
+test('Enabled biometric login prompts automatically once on startup, with no button click',async()=>{
+  const previous=globalThis.document,{get}=dom();globalThis.document={getElementById:get};
+  let prompts=0,unlocked='';
+  try{
+    const controller=await initBiometrics({call:async op=>{
+      if(op==='biometricStatus')return {supported:true,enabled:true};
+      if(op==='biometricUnlock'){prompts++;return {backend:'https://api.example',token:'test'};}
+      throw new Error('Unexpected operation');
+    },api:async()=>{},backend:()=> 'https://api.example',session:()=>'',unlock:async token=>{unlocked=token;},
+      lock:async()=>{},isBusy:()=>false,notify:()=>{}});
+    await controller.autoLogin();await controller.autoLogin();
+    assert.equal(prompts,1);assert.equal(unlocked,'test');
+  }finally{globalThis.document=previous;}
 });
 function dom(){
   const elements=new Map();
