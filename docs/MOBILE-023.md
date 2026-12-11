@@ -41,5 +41,7 @@ signed publication remains the final gate.
   native 6/6 tests passed and the embedded assets contain the new shell/time strings.
 - Android 0.2.3 build: 17,066,420 bytes, SHA-256 `6F98E4E3224668DC1B481237E510A3923D49FD83AE4B189194665633A5B4217D`;
   versionCode 2003, v3 signature and 16 KiB alignment verified.
+- Published 2026-12-11; GitHub Releases keeps 0.2.3/0.2.2/0.2.1, signed feed and
+  remote digests re-verified, Pages serves version 0.2.3.
 - Android hardware biometrics and packaged app acceptance still require a real device;
   no claim that the currently installed APK has changed.

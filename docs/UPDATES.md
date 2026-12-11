@@ -78,3 +78,7 @@ APK 17,066,420 bytes, SHA-256
 versionCode 2003. APK v3 signature and 16 KiB ZIP alignment verified. The Desktop
 launch test was intentionally not repeated while the user's copy was running;
 version alignment, embedded redesign assets and native tests were verified instead.
+
+0.2.3 was published on 2026-12-11. GitHub now retains `v0.2.3`, `v0.2.2` and
+`v0.2.1`; the signed `update.json` and both asset digests were re-fetched and
+verified against the pinned key, and Pages serves `version: 0.2.3`.

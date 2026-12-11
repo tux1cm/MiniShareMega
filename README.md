@@ -1,7 +1,7 @@
 # MiniShareMega
 
 Backend **JS/TS trên Neon Functions (Node 24)** + Web dùng bố cục MiniShare Neon +
-Desktop **Rust/Tauri**. Android/APK tạm dừng.
+Desktop **Rust/Tauri**; Android/APK có bản ARM64 ký thử nghiệm.
 **Không migration dữ liệu; không sửa hai dự án Neon/Google.**
 
 ## Kiến trúc đã chốt
@@ -30,18 +30,19 @@ credential thử tạm rồi thu hồi. Quy trình deploy: `docs/WEB-DEPLOYMENT.
 | Database | Project **MiniShareMega**, branch `production`, schema/vault hiện có |
 | Desktop | Rust/Tauri; mặc định gọi API Functions, credential trong Windows Credential Manager |
 | MEGA | Nội dung file đi trực tiếp giữa thiết bị và MEGA |
-| Android/APK | Tạm dừng |
+| Android/APK | Bản 0.2.3 ARM64; nghiệm thu thiết bị thật đang chờ |
 
 Các phần Rust/local bên dưới mô tả công cụ tương thích/rollback, không phải backend public
 của Web. Không có Render, VPS hoặc file proxy.
 
 ## Trạng thái: đang hoàn thiện và nghiệm thu
 
-- Ưu tiên hiện tại: hoàn thiện **Desktop + Web**; Android/APK tạm dừng theo yêu cầu.
+- Phiên bản hiện tại: **0.2.3** (2026-12-11) cho Web, Desktop và Android; nghiệm thu
+  cài đặt/thiết bị thật và cập nhật qua máy thứ hai vẫn đang chờ.
 
 - API Neon Functions đã deploy và đọc đúng vault + 5 file hiện có; kiểm tra CORS cho
   `https://tux1cm.github.io`, Desktop origin, chặn origin lạ, không có file proxy.
-- Test hiện tại: backend 13/13, Rust release 11/11, Web 43/43, Desktop unit 1/1.
+- Test hiện tại: backend 13/13, Rust release 11/11, Web 64/64, Desktop unit 6/6.
 - Web đã kiểm chứng local: login MEGA, tạo folder thử, upload 1 MiB trong 2,91s,
   download trong 3,54s và SHA-256 khớp nguồn. Không proxy nội dung qua Rust/Neon.
 - Đó là PoC riêng; chưa chứng minh file lớn, mạng yếu, Android hoặc mọi đường dẫn đã PASS.
