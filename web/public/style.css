@@ -82,6 +82,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 #add-menu{position:absolute;right:0;top:calc(100% + 8px)}
 .popover button{display:flex;align-items:center;gap:11px;width:100%;padding:12px;border:0;border-radius:7px;background:none;color:var(--txt);text-align:left;min-height:44px}
 .popover button:hover,.popover button:focus-visible{background:var(--surface-2)}
+.popover-hint{display:block;padding:3px 12px 8px;font-size:10px;line-height:1.4;color:var(--mute)}
 .popover button.delete{color:var(--red)}
 .file-menu{position:fixed;max-height:calc(100dvh - 24px);overflow:auto}
 .breadcrumbs{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:12px}

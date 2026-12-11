@@ -1,5 +1,6 @@
 // This object lives INSIDE MEGA's encrypted node attributes, not in a public
 // link or sidecar file. Never include sessions, keys, passwords or Chat.
+import {MAX_FILE_BYTES} from './limits.js';
 export const RECOVERY_ATTRIBUTE='minishare_v1';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const handle=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(value);
@@ -9,7 +10,7 @@ export function recoveryMetadata(record){
     typeof name!=='string'||!name.trim()||[...name].length>200||/[\u0000-\u001f\u007f/\\]/.test(name)||
     !Number.isSafeInteger(size)||typeof mime!=='string'||mime.length>100||/[\u0000-\u001f\u007f]/.test(mime)||
     typeof is_folder!=='boolean'||(parent_id!==null&&!uuid.test(parent_id))||parent_id===id||
-    (is_folder?(size!==0||sha256!==null):(size<=0||size>20_000_000_000||typeof sha256!=='string'||!/^[0-9a-f]{64}$/.test(sha256))))
+    (is_folder?(size!==0||sha256!==null):(size<=0||size>MAX_FILE_BYTES||typeof sha256!=='string'||!/^[0-9a-f]{64}$/.test(sha256))))
     throw new Error('INVALID_RECOVERY_METADATA');
   return {version:1,verified:true,id,account_id,root_handle,name,size,mime,sha256,parent_id,is_folder};
 }

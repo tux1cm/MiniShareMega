@@ -5,6 +5,7 @@ import {orderRecovered} from './recovery.js';
 import {initUpdates} from './updates.js';
 import {initBiometrics} from './biometrics.js';
 import {formatTimestamp} from './time.js';
+import {MAX_FILE_BYTES} from './limits.js';
 
 const $=id=>document.getElementById(id),$$=selector=>[...document.querySelectorAll(selector)];
 const SESSION='minishare.mega.web-session';
@@ -380,9 +381,15 @@ async function runUploads(){
 async function enqueue(files,attach=false,retryId=null){
   if(state.updating)throw safeError('Đang cập nhật MiniShare. Chờ hoàn tất trước khi thêm tệp.');
   if(!state.token)throw safeError('Mở khóa MiniShare trước.');
-  if(state.journal.filter(t=>!['done','cancelled'].includes(t.status)).length+files.length>96)throw safeError('Hàng chờ tối đa 96 file. Xử lý tác vụ đang chờ trước.');
+  const accepted=[];
   for(const file of files){
     if(!file.size){toast('Bỏ qua file rỗng hoặc không đọc được.',true);continue;}
+    if(file.size>MAX_FILE_BYTES){toast(`Tệp vượt giới hạn 5 GB: ${file.name}. Không thêm vào hàng đợi.`,true);continue;}
+    accepted.push(file);
+  }
+  if(!accepted.length)return;
+  if(state.journal.filter(t=>!['done','cancelled'].includes(t.status)).length+accepted.length>96)throw safeError('Hàng chờ tối đa 96 file. Xử lý tác vụ đang chờ trước.');
+  for(const file of accepted){
     const old=retryId?state.journal.find(t=>t.id===retryId):null;
     if(old&&(old.size!==file.size||old.name!==file.name))throw safeError('Chọn lại đúng file nguồn ban đầu.');
     if(state.queue.some(q=>q.task.id===old?.id))continue;

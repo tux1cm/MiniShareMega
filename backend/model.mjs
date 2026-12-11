@@ -14,6 +14,8 @@ export function megaGrant(value){
     !handle(value.user)||!handle(value.root_handle))fail('invalid_mega_session');
   return value;
 }
+// Keep in sync with web/public/limits.js and src/model.rs.
+export const MAX_FILE_BYTES=5*1024**3;
 export function fileRecord(value){
   const keys=['id','account_id','root_handle','node_handle','name','size','mime','sha256','parent_id','is_folder','status','created_at','updated_at'];
   shape(value,keys,keys.slice(0,10));
@@ -24,7 +26,7 @@ export function fileRecord(value){
     !Number.isSafeInteger(file.size)||typeof file.mime!=='string'||Buffer.byteLength(file.mime)>100||/\p{Cc}/u.test(file.mime)||
     (file.parent_id!==null&&!uuid(file.parent_id))||typeof file.is_folder!=='boolean'||file.status!=='ready'||
     (file.is_folder?(file.size!==0||file.sha256!==null):
-      (file.size<=0||file.size>20_000_000_000||typeof file.sha256!=='string'||!/^[0-9a-f]{64}$/.test(file.sha256))))fail('invalid_file');
+      (file.size<=0||file.size>MAX_FILE_BYTES||typeof file.sha256!=='string'||!/^[0-9a-f]{64}$/.test(file.sha256))))fail('invalid_file');
   return file;
 }
 export function sameUpload(a,b){

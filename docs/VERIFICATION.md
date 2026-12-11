@@ -35,10 +35,13 @@ Builds and mocks do not constitute live MEGA/Neon acceptance.
 | Pages preparation | Static build, asset allowlist, CSP injection and Pages workflow prepared; repository Pages enabled for GitHub Actions |
 | Public Pages UI | `https://tux1cm.github.io/MiniShareMega/` loaded; setup-status CORS worked; temporary verification identity unlocked the UI, showed 5/5 ready files and Neon mode, then was revoked |
 | Pages F5 | Reload kept the session and catalog; temporary session was then cleared and its identity revoked |
-| Final Desktop build | Canonical `release/MiniShareMega.exe` 0.2.3 (14,089,216 bytes, SHA-256 `D2936ECF280B5C3E75F57EFC0A260AB24F17AF98C618227D37AB82BBBB3EF75C`); embedded assets contain the redesign, `GMT+7` and auto-biometric text; native 6/6 tests passed. 0.2.2 archived before replacement; user's running copy in `F:\Software\MiniShareMega` not stopped/replaced. Launch test intentionally skipped while that copy was running |
+| Final Desktop build | Canonical `release/MiniShareMega.exe` 0.2.4 (14,089,216 bytes, SHA-256 `A322F5CDCC2FB0F841447AD3BF103035DC62539058319E1222E235E63572AFC1`); 0.2.3 archived before replacement; user's running copy in `F:\Software\MiniShareMega` not stopped/replaced. Launch test intentionally skipped while that copy was running |
 | Appearance redesign preview | Synthetic local browser: light/dark file lists and settings at 320/360/820/1150 px with no horizontal overflow; selection/add/cancel, per-file and Add menus, settings tabs and theme select exercised in the DOM; no console errors; no user files or MEGA/Neon data touched |
 | Vietnam timestamps | Real `Asia/Ho_Chi_Minh` formatting shown as `HH:mm dd/MM/yyyy`; tests cover date rollover, 24-hour midnight, no summer shift, invalid inputs and identical output under UTC/Los Angeles/Tokyo device zones |
 | Android 0.2.3 build | `release/MiniShareMega.apk` 17,066,420 bytes, SHA-256 `6F98E4E3224668DC1B481237E510A3923D49FD83AE4B189194665633A5B4217D`; versionName 0.2.3, versionCode 2003, ARM64, minimum API 29; v3 signature and 16 KiB ZIP alignment verified with the existing test certificate; real-device installation/background transfer not accepted |
+| Android 0.2.4 build | `release/MiniShareMega.apk` 17,070,516 bytes, SHA-256 `AC3E6C3369C0FDAF5C0DD05D32F09AB32002DBC85EF21EF86F4AF91A38AF7992`; versionName 0.2.4, versionCode 2004, ARM64, minimum API 29; v3 signature and 16 KiB ZIP alignment verified with the same certificate; real-device installation/background transfer not accepted |
+| 5 GB policy | Web/backend/Rust/recovery share a 5 GiB per-file cap; exact boundary accepted and +1 byte rejected; oversized selections show a warning, skip only those files and never enter the journal/queue; 67 Web, 14 backend and 11 Rust tests passed; synthetic preview exercised the real file-picker/toast path |
+| Backend 0.2.4 deploy | Neon Functions `miniapi` applied to project MiniShareMega, branch `production`; `/v1/setup/status` returned `configured:true, mode:neon-postgres` after deployment |
 | Public 0.2.3 publication | GitHub Releases `v0.2.3` public with EXE 14,089,216 bytes, APK 17,066,420 bytes and signed `update.json`; remote asset digests matched local SHA-256, manifest signature verified against the pinned key, retention is exactly `v0.2.3`/`v0.2.2`/`v0.2.1`, and Pages `/version.json` served `0.2.3` with `theme.js`/`time.js` reachable |
 | Desktop restart | Full process stop/reopen auto-unlocked from Windows Credential Manager against the Functions API; 5/5 ready files and Neon mode shown |
 | Desktop settings UI | Resized at 1150/820/700 px without horizontal overflow; backend address/button removed; close-to-tray checkbox persisted, X hid the window, relaunch restored it, disabling the option exited the process; local note saved and reloaded |
@@ -77,7 +80,7 @@ transfer, not local backend equivalence.
 | Separate-machine catalog/Chat sharing | NOT TESTED |
 | MEGA 2FA and long-lived/revoked grant behavior | NOT ACCEPTED LIVE |
 | MEGA developer/API approval under applicable terms | USER ACTION REQUIRED |
-| Android build/device/background | OPTIMIZED 0.2.3 ARM64 APK BUILT (17,066,420 bytes), SAME TEST CERTIFICATE + SIGNATURE/ZIP ALIGNMENT VERIFIED; BIOMETRIC/DEVICE/BACKGROUND NOT ACCEPTED; see `ANDROID.md` and `MOBILE-023.md` |
+| Android build/device/background | OPTIMIZED 0.2.4 ARM64 APK BUILT (17,070,516 bytes), SAME TEST CERTIFICATE + SIGNATURE/ZIP ALIGNMENT VERIFIED; BIOMETRIC/DEVICE/BACKGROUND NOT ACCEPTED; see `ANDROID.md` and `RELEASE-024.md` |
 
 ## Next acceptance sequence
 
@@ -92,6 +95,7 @@ transfer, not local backend equivalence.
 
 - MEGAJS is unofficial. Rust hosts backend/native IO, not an official Rust MEGA SDK.
 - Journal recovery is not byte-level transfer resume.
+- Uploads are capped at 5 GiB per file; larger files are blocked immediately client-side.
 - Shared MEGA runtime grant has account-wide scope; MiniShare logout cannot revoke
   a grant already copied by an unlocked client.
 - Web files above 64 MiB require File System Access support.

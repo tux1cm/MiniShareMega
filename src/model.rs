@@ -73,6 +73,8 @@ fn ready() -> String {
     "ready".into()
 }
 impl FileRecord {
+    // Keep in sync with web/public/limits.js and backend/model.mjs.
+    const MAX_FILE_BYTES: i64 = 5 * 1024 * 1024 * 1024;
     pub fn validate(&self) -> bool {
         name(&self.name)
             && handle(&self.account_id)
@@ -82,7 +84,7 @@ impl FileRecord {
             && !self.mime.chars().any(char::is_control)
             && ((!self.is_folder
                 && self.size > 0
-                && self.size <= 20_000_000_000
+                && self.size <= Self::MAX_FILE_BYTES
                 && self.sha256.as_ref().is_some_and(|s| {
                     s.len() == 64
                         && s.bytes()

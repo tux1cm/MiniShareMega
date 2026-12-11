@@ -31,6 +31,19 @@ session should be copied into the APK.
 
 No connected Android device was available during initial build preparation.
 
+## Build result 0.2.4 (2026-12-11)
+
+- Artifact: `release/MiniShareMega.apk`, 17,070,516 bytes; 5 GB per-file limit,
+  light/dark redesign, per-file order/size/Vietnam time, selection mode and automatic
+  biometric login.
+- SHA-256: `AC3E6C3369C0FDAF5C0DD05D32F09AB32002DBC85EF21EF86F4AF91A38AF7992`.
+- Package `com.minishare.mega`, version 0.2.4 (versionCode 2004), ARM64, minimum API 29.
+- APK v3 signature and 16 KiB ZIP alignment verification passed with the existing
+  local test certificate. Optimized release build, not debuggable. Real-device
+  acceptance pending.
+- Shared frontend checks: 67 passed; backend 14; Rust 11. See `RELEASE-024.md`.
+- Windows EXE also updated to 0.2.4. Previous artifacts remain under `release/versions`.
+
 ## Build result 0.2.3 (2026-12-11)
 
 - Artifact: `release/MiniShareMega.apk`, 17,066,420 bytes; light/dark redesign,

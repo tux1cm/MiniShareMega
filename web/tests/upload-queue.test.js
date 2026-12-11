@@ -34,6 +34,7 @@ test('Adding files while uploading waits; cancelling a queued file leaves the ac
         return {handle:file.name,sha256:'test'};
       }}};
   const context=vm.createContext({state,crypto:{randomUUID},safeError:message=>new Error(message),
+    MAX_FILE_BYTES:5*1024**3,
     foreground:async start=>{if(!start)finish();},saveJournal:async()=>{},refresh:async()=>{},
     commitTask:async task=>{task.status='done';},transferProgress:()=>{},toast:()=>{},
     errorText:error=>error.message,renderTasks:()=>{},$:()=>({hidden:false})});
@@ -69,6 +70,7 @@ test('Three selected files upload sequentially and a failed file does not block 
     }}};
   const box={hidden:false};
   const context=vm.createContext({state,crypto:{randomUUID},safeError:message=>new Error(message),
+    MAX_FILE_BYTES:5*1024**3,
     foreground:async start=>{if(!start)finish();},saveJournal:async()=>{},refresh:async()=>{},
     commitTask:async task=>{task.status='done';},transferProgress:()=>{},toast:()=>{},
     errorText:error=>error.message,renderTasks:()=>{},$:()=>box});
@@ -82,4 +84,28 @@ test('Three selected files upload sequentially and a failed file does not block 
   assert.equal(maxActive,1);
   assert.equal(state.queue.length,0);
   assert.deepEqual(state.journal.map(task=>task.status),['done','needs_source_or_reconciliation','done']);
+});
+
+test('Files over 5 GiB are warned and blocked before entering the upload queue',async()=>{
+  const app=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
+  const source=app.slice(app.indexOf('async function enqueue('),app.indexOf('async function chooseFiles('));
+  const toasts=[],saves=[];
+  const state={token:'test',journal:[],queue:[],folder:null,provider:{account:'test',rootHandle:'root'}};
+  const context=vm.createContext({state,crypto:{randomUUID},safeError:message=>new Error(message),
+    MAX_FILE_BYTES:5*1024**3,size:n=>`${(n/1024**3).toFixed(1)} GB`,
+    toast:(text,bad)=>toasts.push({text,bad}),saveJournal:async()=>saves.push('save'),runUploads:async()=>{}});
+  vm.runInContext(source,context);
+  const tooBig={name:'quá-lớn.bin',size:5*1024**3+1,type:''};
+  const exactlyLimit={name:'đúng-5gb.bin',size:5*1024**3,type:''};
+  await context.enqueue([tooBig,exactlyLimit]);
+  assert.deepEqual(state.queue.map(item=>item.file.name),['đúng-5gb.bin']);
+  assert.deepEqual(state.journal.map(task=>task.name),['đúng-5gb.bin']);
+  assert.equal(saves.length,1);
+  assert.equal(toasts.length,1);
+  assert.match(toasts[0].text,/vượt giới hạn 5 GB/);
+  assert.equal(toasts[0].bad,true);
+  await context.enqueue([tooBig]);
+  assert.equal(saves.length,1);
+  assert.equal(state.queue.length,1);
+  assert.equal(toasts.length,2);
 });
