@@ -1,6 +1,6 @@
 # Verification ledger
 
-Updated 2026-12-10. Android/APK resumed by user after Desktop/Web delivery.
+Updated 2026-12-11. Android/APK resumed by user after Desktop/Web delivery.
 Builds and mocks do not constitute live MEGA/Neon acceptance.
 
 ## Verified
@@ -11,7 +11,7 @@ Builds and mocks do not constitute live MEGA/Neon acceptance.
 | Test content integrity | `1786e74921dd6992b7905ca648ece1c1bfa876ad04f93ac2150bdd6a9c76fadb` |
 | Rust release tests | Latest rerun: 11 passed (2 crypto + 9 real SQLite/backend tests), including encrypted persistence, concurrency, idempotency, deletion cascade and Windows SQLite URL regression |
 | Rust lint | `cargo clippy --all-targets -- -D warnings` passed after origin-guard cleanup |
-| Web checks | `npm run check`: 56 passed; includes existing recovery/queue/update tests plus bulk-delete confirmation/cancel/busy/failure cases, biometric cancellation/session-change cleanup and wrong-backend rejection |
+| Web checks | `npm run check`: 64 passed; includes recovery/queue/update tests, bulk-delete confirmation/cancel/busy/failure cases, biometric cancellation/session-change cleanup and wrong-backend rejection, theme persistence, explicit selection mode, and timezone-independent GMT+7 file timestamps |
 | Multi-client journal | Concurrent first-use keys/writes, stale unchanged task preservation, snapshot/serialized saves, operation identity and ciphertext/nonextractable key tests passed with fake IndexedDB; Web Locks exclusivity modeled |
 | Dependency audit | Latest npm install reported 0 vulnerabilities; not a cryptographic audit |
 | Windows dev build/tests | Previous dev build passed; latest `cargo test --manifest-path desktop/Cargo.toml` passed 2 unit tests (filename/backend URL validation and backward-compatible settings defaults); not GUI/native transfer acceptance |
@@ -35,7 +35,10 @@ Builds and mocks do not constitute live MEGA/Neon acceptance.
 | Pages preparation | Static build, asset allowlist, CSP injection and Pages workflow prepared; repository Pages enabled for GitHub Actions |
 | Public Pages UI | `https://tux1cm.github.io/MiniShareMega/` loaded; setup-status CORS worked; temporary verification identity unlocked the UI, showed 5/5 ready files and Neon mode, then was revoked |
 | Pages F5 | Reload kept the session and catalog; temporary session was then cleared and its identity revoked |
-| Final Desktop build | Canonical `release/MiniShareMega.exe` 0.2.2 (14,076,928 bytes, SHA-256 `EECAACB05886C9872C874CFC30CC14E4B07EB68BA9DDE66A294A86EA20267788`); 0.2.0/0.2.1 archived before replacement; user's running copy in `F:\Software\MiniShareMega` not stopped/replaced |
+| Final Desktop build | Canonical `release/MiniShareMega.exe` 0.2.3 (14,089,216 bytes, SHA-256 `D2936ECF280B5C3E75F57EFC0A260AB24F17AF98C618227D37AB82BBBB3EF75C`); embedded assets contain the redesign, `GMT+7` and auto-biometric text; native 6/6 tests passed. 0.2.2 archived before replacement; user's running copy in `F:\Software\MiniShareMega` not stopped/replaced. Launch test intentionally skipped while that copy was running |
+| Appearance redesign preview | Synthetic local browser: light/dark file lists and settings at 320/360/820/1150 px with no horizontal overflow; selection/add/cancel, per-file and Add menus, settings tabs and theme select exercised in the DOM; no console errors; no user files or MEGA/Neon data touched |
+| Vietnam timestamps | Real `Asia/Ho_Chi_Minh` formatting shown as `HH:mm dd/MM/yyyy`; tests cover date rollover, 24-hour midnight, no summer shift, invalid inputs and identical output under UTC/Los Angeles/Tokyo device zones |
+| Android 0.2.3 build | `release/MiniShareMega.apk` 17,066,420 bytes, SHA-256 `6F98E4E3224668DC1B481237E510A3923D49FD83AE4B189194665633A5B4217D`; versionName 0.2.3, versionCode 2003, ARM64, minimum API 29; v3 signature and 16 KiB ZIP alignment verified with the existing test certificate; real-device installation/background transfer not accepted |
 | Desktop restart | Full process stop/reopen auto-unlocked from Windows Credential Manager against the Functions API; 5/5 ready files and Neon mode shown |
 | Desktop settings UI | Resized at 1150/820/700 px without horizontal overflow; backend address/button removed; close-to-tray checkbox persisted, X hid the window, relaunch restored it, disabling the option exited the process; local note saved and reloaded |
 | Web settings UI | Deployed Pages showed 5 files, no backend address/button, Desktop-only tray/note cards hidden and no horizontal overflow; temporary identity removed after the check |
@@ -73,7 +76,7 @@ transfer, not local backend equivalence.
 | Separate-machine catalog/Chat sharing | NOT TESTED |
 | MEGA 2FA and long-lived/revoked grant behavior | NOT ACCEPTED LIVE |
 | MEGA developer/API approval under applicable terms | USER ACTION REQUIRED |
-| Android build/device/background | OPTIMIZED 0.2.2 ARM64 APK BUILT (17,066,420 bytes), SAME TEST CERTIFICATE + SIGNATURE/ZIP ALIGNMENT VERIFIED; BIOMETRIC/DEVICE/BACKGROUND NOT ACCEPTED; see `ANDROID.md` and `MOBILE-022.md` |
+| Android build/device/background | OPTIMIZED 0.2.3 ARM64 APK BUILT (17,066,420 bytes), SAME TEST CERTIFICATE + SIGNATURE/ZIP ALIGNMENT VERIFIED; BIOMETRIC/DEVICE/BACKGROUND NOT ACCEPTED; see `ANDROID.md` and `MOBILE-023.md` |
 
 ## Next acceptance sequence
 

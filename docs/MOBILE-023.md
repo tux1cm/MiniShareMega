@@ -5,8 +5,8 @@ take visual inspiration only, do not copy the reference app. Enabled Android
 biometrics should prompt automatically at fresh startup.
 
 User approved the rendered design and requested the build. Version 0.2.3, release
-date 2026-12-11. Optimized native builds and signed publication are the remaining
-gates; existing releases are retained until the new publication succeeds.
+date 2026-12-11. Desktop and Android release builds were produced and tested;
+signed publication remains the final gate.
 
 ## Design
 
@@ -37,5 +37,9 @@ gates; existing releases are retained until the new publication succeeds.
 - Actual DOM interactions tested: selection/add/cancel, per-file menu, Add menu,
   settings tabs and theme select. Browser console had no errors.
 - Preview data is synthetic; no user files were deleted or sent to MEGA/Neon.
-- Android hardware biometrics and packaged app acceptance still require a new build
-  and a real device; no claim that the currently installed APK has changed.
+- Desktop 0.2.3 build: 14,089,216 bytes, SHA-256 `D2936ECF280B5C3E75F57EFC0A260AB24F17AF98C618227D37AB82BBBB3EF75C`;
+  native 6/6 tests passed and the embedded assets contain the new shell/time strings.
+- Android 0.2.3 build: 17,066,420 bytes, SHA-256 `6F98E4E3224668DC1B481237E510A3923D49FD83AE4B189194665633A5B4217D`;
+  versionCode 2003, v3 signature and 16 KiB alignment verified.
+- Android hardware biometrics and packaged app acceptance still require a real device;
+  no claim that the currently installed APK has changed.

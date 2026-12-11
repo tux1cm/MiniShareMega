@@ -31,15 +31,21 @@ session should be copied into the APK.
 
 No connected Android device was available during initial build preparation.
 
-## Build result (2026-12-11)
+## Build result 0.2.3 (2026-12-11)
 
-- Artifact: `release/MiniShareMega.apk`, 17,066,420 bytes; compact UI + biometric login.
-- SHA-256: `B969FE62B76CCF05C1C738FDA845EF0DCCB63228EB40C6B3BB19F89586A9AB3F`.
-- Package `com.minishare.mega`, version 0.2.2 (versionCode 2002), ARM64, minimum API 29.
-- APK signature and 16 KiB ZIP alignment verification passed. Optimized release build,
-  not debuggable; signed with a local testing certificate. Real-device acceptance pending.
-- Shared frontend tests: 56 passed, including adding files during an active upload,
-  cancelling queued files without cancelling the active one, and continuation after
-  an individual failure. These are mocked logic tests, not Android device acceptance.
-- Windows EXE also updated to 0.2.2. Versions 0.2.0/0.2.1 archived under `release/versions`.
-- See `MOBILE-022.md` for Android biometric enrollment and its real-device acceptance limits.
+- Artifact: `release/MiniShareMega.apk`, 17,066,420 bytes; light/dark redesign,
+  per-file order/size/Vietnam time, explicit selection mode and automatic biometric login.
+- SHA-256: `6F98E4E3224668DC1B481237E510A3923D49FD83AE4B189194665633A5B4217D`.
+- Package `com.minishare.mega`, version 0.2.3 (versionCode 2003), ARM64, minimum API 29.
+- APK v3 signature and 16 KiB ZIP alignment verification passed (certificate SHA-256
+  `b6e9b6e86c8d083c27165be91cbda55dda676acf0e5206b46ac53b4b6d94600c`,
+  same local test certificate as 0.2.2). Optimized release build, not debuggable.
+  Real-device acceptance pending.
+- Shared frontend checks: 64 passed, including timezone-independent GMT+7 formatting,
+  adding files during an active upload, cancelling queued files without cancelling the
+  active one, and continuation after an individual failure. These are mocked logic
+  tests, not Android device acceptance.
+- Windows EXE also updated to 0.2.3. Versions 0.2.0/0.2.1 archived under `release/versions`;
+  0.2.2 is retained until the new signed publication succeeds.
+- See `MOBILE-022.md` for biometric enrollment limits and `MOBILE-023.md` for the
+  appearance redesign and automatic startup prompt.
