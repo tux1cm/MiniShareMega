@@ -1,6 +1,6 @@
 # MyShare 0.2.6
 
-Release date: 2026-12-12. Local builds verified; not published.
+Release date: 2026-12-12. Published as GitHub release `v0.2.6`.
 
 ## Branding and compatibility
 
@@ -71,7 +71,18 @@ manifest checks passed (API 29 compatibility deprecation warnings only).
 - Merged manifest contains SEND/SEND_MULTIPLE on the existing main activity and
   the non-exported share FileProvider; application backup remains disabled.
 - Local Ed25519 manifest `release/update.json` generated with the existing key,
-  matched to these artifact sizes/hashes. No new GitHub Release published yet.
+  matched to these artifact sizes/hashes.
+
+## Publication
+
+Published as **MyShare 0.2.6**. Uploaded installers were verified byte-for-byte by
+SHA-256 before publication; public release asset digests match local artifacts.
+The public update manifest was fetched again and its Ed25519 signature verified
+against the pinned key. GitHub Releases and local archives retain exactly
+0.2.6 / 0.2.5 / 0.2.4.
+
+GitHub Actions backend/Web checks and Pages deployment passed for the release
+source. Public Pages serves version 0.2.6, release date 2026-12-12.
 
 Web tests cover unlock/confirmation/session gates, native read/write chunk bounds,
 share cancellation/hash failure, credential opt-in/cancel/revocation, backend

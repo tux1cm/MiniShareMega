@@ -69,7 +69,9 @@ transfer, not local backend equivalence.
   No Android device is attached; real share/Keystore/chooser acceptance is pending.
 - Local 0.2.6 EXE/APK built: MyShare product/launcher labels verified, Android
   versionCode 2006 and legacy package ID preserved. APK v3 certificate/16 KiB
-  alignment passed, and local signed manifest generated. Not yet published.
+  alignment passed, and signed manifest generated. Published as MyShare 0.2.6;
+  public asset digests and manifest signature verified, Pages serves 0.2.6, and
+  GitHub/local retention is 0.2.6 / 0.2.5 / 0.2.4.
 - See `RELEASE-026.md` for constraints and build/publication state.
 
 ### 0.2.5 pre-publication checks (2026-12-12)
