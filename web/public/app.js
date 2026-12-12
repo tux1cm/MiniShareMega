@@ -11,6 +11,14 @@ import {initQuickUnlock} from './quick-unlock.js';
 
 const $=id=>document.getElementById(id),$$=selector=>[...document.querySelectorAll(selector)];
 const SESSION='minishare.mega.web-session';
+const LOGOUT_PENDING='minishare.mega.logout-pending';
+function logoutPending(){
+  try{return localStorage.getItem(LOGOUT_PENDING)==='1';}catch{return true;}
+}
+function blockDeviceLogin(){
+  localStorage.setItem(LOGOUT_PENDING,'1');
+  $('biometric-login').hidden=true;
+}
 let native=Boolean(window.__TAURI__?.core?.invoke);
 let mobile=false;
 const invoke=(command,args={})=>window.__TAURI__.core.invoke(command,args);
@@ -63,7 +71,7 @@ async function api(path,{method='GET',body,token=state.token,signal}={}){
   const value=await r.json().catch(()=>({}));
   if(epoch!==state.epoch)throw safeError('Phiên đã thay đổi.');
   if(!r.ok){
-    if(r.status===401&&token){await lock(false);}
+    if(r.status===401&&token&&token===state.token){await lock(false);}
     throw Object.assign(new Error('API_FAILURE'),{apiCode:value.error});
   }
   return value;
@@ -90,7 +98,7 @@ function renderTasks(){
       button.textContent=task.is_folder&&!task.node_handle?'Tiếp tục tạo thư mục':'Tiếp tục';
       button.onclick=()=>retryTasks().catch(e=>toast(errorText(e),true));p.append(' ',button);}
     else if(task.operation!=='text'&&!queued&&!active){const button=document.createElement('button');button.className='button subtle';button.textContent='Chọn lại file nguồn';
-      button.onclick=()=>{$('file-picker').dataset.retry=task.id;$('file-picker').click();};p.append(' ',button);}
+      button.onclick=()=>{$('file-picker').dataset.epoch=state.epoch;$('file-picker').dataset.retry=task.id;$('file-picker').click();};p.append(' ',button);}
     if(queued||active){const button=document.createElement('button');button.className='button danger-outline';button.textContent='Hủy tệp';
       button.onclick=()=>cancelUpload(task.id).catch(e=>toast(errorText(e),true));p.append(' ',button);}
     $('pending-tasks').append(p);
@@ -322,13 +330,16 @@ async function unlock(token){
   state.refreshing=false;state.refreshTask=null;state.retrying=false;
   const {mega}=await api('/v1/storage/session');
   state.cache=new PrivateCache(`${state.api}|${mega.user}|${mega.root_handle}`);
-  const cached=await state.cache.load();state.journal=cached?.journal||[];
+  const cached=await state.cache.load();if(epoch!==state.epoch)return;
+  state.journal=cached?.journal||[];
   const provider=new MegaProvider();state.provider=provider;
   // Chat/catalog may load while MEGA reconnects; storage failure does not silently destroy metadata.
   await refresh(true);
+  if(epoch!==state.epoch)return;
   const adopted=await adoptDeletingTasks();
+  if(epoch!==state.epoch)return;
   let storageError=false;
-  try{await provider.connect(mega);state.quota=await provider.quota();}
+  try{await provider.connect(mega);const quota=await provider.quota();if(epoch===state.epoch)state.quota=quota;}
   catch{storageError=true;toast('Đã mở MyShare; kết nối MEGA chưa sẵn sàng. Chat vẫn dùng được.',true);}
   if(epoch!==state.epoch){provider.clear();return;}
   if(!storageError)await reconcileRecovery().catch(()=>toast('Đã mở MyShare; chưa đối soát xong metadata trên MEGA. Bấm Làm mới để thử lại.',true));
@@ -353,6 +364,7 @@ async function unlock(token){
 }
 async function lock(revoke=true){
   const token=state.token,backend=state.api;
+  if(state.transferring)void foreground(false);
   ++state.epoch;state.stop=true;state.provider?.clear();state.provider=null;state.token='';
   state.sharing?.clear();
   state.files=[];state.messages=[];state.journal=[];state.cache=null;state.loaded=false;state.queue=[];
@@ -367,17 +379,26 @@ async function lock(revoke=true){
   $('progress-box').hidden=true;renderTasks();
   // Hide content and cancel transfers immediately, even when the backend is offline.
   if(revoke){
-    $('auth-submit').disabled=true;
+    $('auth-submit').disabled=true;state.loggingOut=true;
     try{
-      if(state.clearBiometric)await state.clearBiometric(token).catch(()=>{});
-      if(state.quickUnlock)await state.quickUnlock.clear().catch(()=>{});
-      if(native)await invoke('forget_device',{backend}).catch(()=>{});
-      if(token)await api('/v1/auth/logout',{method:'POST',body:{},token}).catch(()=>{});
-    }finally{$('auth-submit').disabled=false;}
+      let failed=false;
+      if(state.clearDeviceAccess){
+        try{await state.clearDeviceAccess(token,backend);}catch{failed=true;}
+      }
+      if(token)await api('/v1/auth/logout',{method:'POST',body:{},token}).catch(error=>{
+        if(error.apiCode!=='session_expired')failed=true;
+      });
+      if(failed){
+        $('auth-error').textContent='Đã khóa nhưng chưa xác nhận xóa thông tin đăng nhập hoặc thu hồi phiên. Đăng nhập bằng mật khẩu và kiểm tra mục Thiết bị.';
+        $('auth-error').hidden=false;
+      }
+      return !failed;
+    }finally{state.loggingOut=false;$('auth-submit').disabled=false;}
   }
 }
 $('auth-form').onsubmit=async event=>{
-  event.preventDefault();const password=$('auth-password').value;$('auth-password').value='';
+  event.preventDefault();if(state.loggingOut)return;
+  const password=$('auth-password').value;$('auth-password').value='';
   $('auth-submit').disabled=true;$('auth-error').hidden=true;
   try{
     const result=await api('/v1/web/login',{method:'POST',body:{password},token:''});
@@ -393,46 +414,61 @@ function transferProgress(name,p){
   $('progress-bar').style.width=percent+'%';
 }
 async function commitTask(task){
+  const epoch=state.epoch;
   if(task.account_id!==state.provider.account||task.root_handle!==state.provider.rootHandle)throw safeError('Tác vụ khác account/root; không xử lý.');
   const record={id:task.id,account_id:task.account_id,root_handle:task.root_handle,node_handle:task.node_handle,
     name:task.name,size:task.size,mime:task.mime,sha256:task.sha256,parent_id:task.parent_id,is_folder:Boolean(task.is_folder)};
   await state.provider.backupRecord(record);
+  if(epoch!==state.epoch)throw safeError('Phiên đã thay đổi.');
   await api('/v1/files/commit',{method:'POST',body:record});
   if(task.attach)await api('/v1/messages',{method:'POST',body:{id:task.message_id,text:null,file_id:task.id}});
   task.status='done';await saveJournal();
+  if(epoch!==state.epoch)return;
   if(task.shared_id)await state.sharing?.forget(task.shared_id);
   if(native&&task.source_id)await invoke('source_forget',{id:task.source_id}).catch(()=>{});
 }
 async function runUploads(){
-  if(state.transferring)return;state.transferring=true;state.stop=false;const epoch=state.epoch;
+  if(state.transferring)return;state.transferring=true;state.stop=false;const epoch=state.epoch,provider=state.provider;
   await foreground(true);
   try{
     while(state.queue.length&&!state.stop){
+      if(epoch!==state.epoch)return;
       const {file,task}=state.queue.shift();
       state.activeUpload=task.id;
       try{
         if(!state.provider||epoch!==state.epoch)break;
         task.status='uploading';await saveJournal();
-        const result=await state.provider.upload(file,task,p=>transferProgress(task.name,p),saveJournal);
+        if(epoch!==state.epoch)return;
+        const result=await provider.upload(file,task,p=>{if(epoch===state.epoch)transferProgress(task.name,p);},
+          async()=>{if(epoch!==state.epoch)throw safeError('Phiên đã thay đổi.');await saveJournal();});
+        if(epoch!==state.epoch)return;
         // Save completed node before network metadata commit. Never upload twice on metadata failure.
         task.node_handle=result.handle;task.sha256=result.sha256;task.status='pending_metadata';await saveJournal();
         if(epoch!==state.epoch)break;
         transferProgress(task.name,{phase:'Đang xác nhận metadata',bytes:task.size,total:task.size,speed:0});
-        await commitTask(task);toast(`Đã tải lên: ${task.name}`);await refresh();
+        await commitTask(task);if(epoch!==state.epoch)return;
+        toast(`Đã tải lên: ${task.name}`);await refresh();
       }catch(error){
+        if(epoch!==state.epoch)return;
         if(task.shared_id){await state.sharing?.forget(task.shared_id);delete task.shared_id;}
         task.status=task.node_handle?'pending_metadata':'needs_source_or_reconciliation';
         if(epoch===state.epoch)await saveJournal().catch(()=>{});
-        toast(errorText(error),true);
-      }finally{state.activeUpload=null;}
+        if(epoch===state.epoch)toast(errorText(error),true);
+      }finally{if(epoch===state.epoch)state.activeUpload=null;}
     }
-    if(epoch===state.epoch){await refresh();state.quota=await state.provider?.quota().catch(()=>state.quota);renderFiles();}
-  }finally{await foreground(false);state.transferring=false;$('progress-box').hidden=true;renderTasks();}
+    if(epoch!==state.epoch)return;
+    await refresh();if(epoch!==state.epoch)return;
+    const quota=await provider.quota().catch(()=>state.quota);
+    if(epoch===state.epoch){state.quota=quota;renderFiles();}
+  }finally{
+    if(epoch===state.epoch)await foreground(false);
+    if(epoch===state.epoch){state.transferring=false;$('progress-box').hidden=true;renderTasks();}
+  }
 }
 async function enqueue(files,attach=false,retryId=null){
   if(state.updating)throw safeError('Đang cập nhật MyShare. Chờ hoàn tất trước khi thêm tệp.');
   if(!state.token)throw safeError('Mở khóa MyShare trước.');
-  const accepted=[],shared=[];
+  const epoch=state.epoch,accepted=[],shared=[];
   for(const file of files){
     if(!file.size){toast('Bỏ qua file rỗng hoặc không đọc được.',true);continue;}
     if(file.size>MAX_FILE_BYTES){toast(`Tệp vượt giới hạn 5 GB: ${file.name}. Không thêm vào hàng đợi.`,true);continue;}
@@ -450,15 +486,21 @@ async function enqueue(files,attach=false,retryId=null){
     if(file.shared_id){task.shared_id=file.shared_id;shared.push(file.shared_id);}
     if(!old)state.journal.push(task);state.queue.push({file,task});retryId=null;
   }
-  await saveJournal();runUploads().catch(e=>toast(errorText(e),true));
+  await saveJournal();if(epoch!==state.epoch)return [];
+  runUploads().catch(e=>{if(epoch===state.epoch)toast(errorText(e),true);});
   return shared;
 }
 async function chooseFiles(attach=false){
+  const epoch=state.epoch;
   if(native){
     const sources=await invoke('source_pick');
+    if(epoch!==state.epoch){
+      for(const {id} of sources)await invoke('source_forget',{id}).catch(()=>{});
+      return;
+    }
     const files=sources.map(nativeSource);
     await enqueue(files,attach);
-  }else{$('file-picker').dataset.attach=attach?'1':'0';$('file-picker').click();}
+  }else{$('file-picker').dataset.epoch=epoch;$('file-picker').dataset.attach=attach?'1':'0';$('file-picker').click();}
 }
 function mimeForName(name){
   return ({pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',
@@ -499,22 +541,27 @@ async function retryTasks(){
         }
         if(epoch!==state.epoch)throw safeError('Phiên đã thay đổi.');
         await provider.remove(task.node_handle);
+        if(epoch!==state.epoch)return;
         await api(`/v1/files/${task.id}/delete-confirm`,{method:'POST',body:{node_handle:task.node_handle}});
         task.status='done';await saveJournal();continue;
       }
       if(task.is_folder&&!task.node_handle){
         task.node_handle=(await state.provider.createFolder(task.id,state.provider.rootHandle)).nodeId;
+        if(epoch!==state.epoch)return;
         task.status='pending_metadata';await saveJournal();
       }
       if(task.node_handle){
-        if(!await state.provider.exists(task.node_handle))throw safeError('File remote đã mất; không commit.');
+        if(epoch!==state.epoch)return;
+        if(!await provider.exists(task.node_handle))throw safeError('File remote đã mất; không commit.');
+        if(epoch!==state.epoch)return;
         await commitTask(task);
       }else if(native&&task.source_id){
         const source=await invoke('source_info',{id:task.source_id}).catch(()=>null);
+        if(epoch!==state.epoch)return;
         if(source)state.queue.push({file:nativeSource(source),task});
       }
     }
-    await refresh();
+    if(epoch===state.epoch)await refresh();
   }finally{
     if(epoch===state.epoch){
       state.retrying=false;state.transferring=false;
@@ -522,11 +569,11 @@ async function retryTasks(){
     }
   }
 }
-async function makeSink(file,picker){
+async function makeSink(file,picker,epoch){
   if(native){
     const {id}=await invoke('save_begin',{name:file.name});
     return {write:async chunk=>{for(let off=0;off<chunk.length;off+=262144)await invoke('save_write',{id,bytes:Array.from(chunk.subarray(off,off+262144))});},
-      close:async()=>{const out=await invoke('save_finish',{id});toast('Đã lưu '+out.name);},abort:()=>invoke('save_abort',{id})};
+      close:async()=>{const out=await invoke('save_finish',{id});if(epoch===state.epoch)toast('Đã lưu '+out.name);},abort:()=>invoke('save_abort',{id})};
   }
   if(mobile){
     const {id}=await mobileCall('begin',{name:file.name,mime:file.mime||mimeForName(file.name)});
@@ -536,14 +583,29 @@ async function makeSink(file,picker){
         for(let n=0;n<bytes.length;n+=32768)raw+=String.fromCharCode(...bytes.subarray(n,n+32768));
         await mobileCall('write',{id,data:btoa(raw)});
       }
-    },close:async()=>{await mobileCall('finish',{id});toast('Đã lưu vào Downloads/MyShare');},
+    },close:async()=>{await mobileCall('finish',{id});if(epoch===state.epoch)toast('Đã lưu vào Downloads/MyShare');},
     abort:()=>mobileCall('abort',{id})};
   }
-  if(picker){const writable=await (await picker).createWritable();return {write:c=>writable.write(c),close:()=>writable.close(),abort:()=>writable.abort()};}
+  if(picker){const handle=await picker;if(epoch!==state.epoch)throw safeError('Phiên đã thay đổi.');
+    const writable=await handle.createWritable();return {write:c=>writable.write(c),close:()=>writable.close(),abort:()=>writable.abort()};}
   const parts=[];let n=0;
   return {write:async c=>{n+=c.length;if(n>64*1048576)throw safeError('File vượt trần Blob 64 MiB. Chọn nơi lưu trực tiếp.');parts.push(c);},
     close:async()=>{const url=URL.createObjectURL(new Blob(parts,{type:file.mime})),a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);},
     abort:async()=>{parts.length=0;}};
+}
+async function downloadOne(file,picker,epoch,provider){
+  if(epoch!==state.epoch)return;
+  const sink=await makeSink(file,picker,epoch);
+  if(epoch!==state.epoch){await sink.abort().catch(()=>{});return;}
+  await provider.download(file,sink,p=>{if(epoch===state.epoch)transferProgress(file.name,p);});
+  if(epoch===state.epoch)toast('Đã tải và kiểm SHA-256: '+file.name);
+}
+async function finishTransfer(epoch,background=true){
+  if(epoch!==state.epoch)return;
+  if(background)await foreground(false);
+  if(epoch!==state.epoch)return;
+  state.transferring=false;$('progress-box').hidden=true;
+  if(state.queue.length)runUploads().catch(e=>{if(epoch===state.epoch)toast(errorText(e),true);});
 }
 function download(file){
   if(state.transferring){toast('Chờ tác vụ hiện tại.',true);return;}
@@ -552,13 +614,12 @@ function download(file){
     if(!window.showSaveFilePicker){toast('Trình duyệt chưa hỗ trợ tải file lớn trực tiếp ra đĩa. Dùng Desktop hoặc Chrome/Edge.',true);return;}
     picker=window.showSaveFilePicker({suggestedName:file.name});picker.catch(()=>{});
   }
+  const epoch=state.epoch,provider=state.provider;
   state.transferring=true;
   (async()=>{
     await foreground(true);
-    const sink=await makeSink(file,picker);
-    await state.provider.download(file,sink,p=>transferProgress(file.name,p));
-    toast('Đã tải và kiểm SHA-256: '+file.name);
-  })().catch(e=>toast(errorText(e),true)).finally(async()=>{await foreground(false);state.transferring=false;$('progress-box').hidden=true;});
+    await downloadOne(file,picker,epoch,provider);
+  })().catch(e=>{if(epoch===state.epoch)toast(errorText(e),true);}).finally(()=>finishTransfer(epoch));
 }
 async function shareFile(file){
   if(!mobile||!state.sharing)throw safeError('Chia sẻ tệp hiện dành cho Android.');
@@ -568,15 +629,16 @@ async function shareFile(file){
   let sink;
   try{
     await foreground(true);
+    if(epoch!==state.epoch)return;
     toast('Đang tải và kiểm tra tệp trước khi mở bảng chia sẻ…');
     try{sink=await state.sharing.sink(file);}
     catch{throw safeError('Không tạo được tệp chia sẻ tạm. Kiểm tra dung lượng trống trên điện thoại rồi thử lại.');}
     if(epoch!==state.epoch)throw safeError('Phiên đã thay đổi.');
     // MegaProvider only closes the sink after verifying the whole-file digest.
-    await provider.download(file,sink,p=>transferProgress(file.name,p));
-  }catch(error){await sink?.abort().catch(()=>{});throw error;}
+    await provider.download(file,sink,p=>{if(epoch===state.epoch)transferProgress(file.name,p);});
+  }catch(error){await sink?.abort().catch(()=>{});if(epoch===state.epoch)throw error;}
   finally{
-    await foreground(false);
+    if(epoch===state.epoch)await foreground(false);
     if(epoch===state.epoch){
       state.transferring=false;$('progress-box').hidden=true;
       if(state.queue.length)runUploads().catch(e=>toast(errorText(e),true));
@@ -588,15 +650,15 @@ async function downloadSelected(){
   const files=state.files.filter(f=>state.selected.has(f.id)&&!f.is_folder&&isReady(f));
   if(!files.length)throw safeError('Đánh dấu file cần tải trong cột thao tác.');
   if(!native&&!mobile&&files.some(f=>f.size>64*1048576))throw safeError('Web: tải từng file lớn để chọn nơi lưu. Desktop/Android hỗ trợ hàng đợi nhiều file.');
+  const epoch=state.epoch,provider=state.provider;
   state.transferring=true;state.stop=false;
   await foreground(true);
   try{
     for(const file of files){
-      if(state.stop)break;
-      await state.provider.download(file,await makeSink(file,null),p=>transferProgress(file.name,p));
-      toast('Đã kiểm tra và tải '+file.name);
+      if(state.stop||epoch!==state.epoch)break;
+      await downloadOne(file,null,epoch,provider);
     }
-  }finally{await foreground(false);state.transferring=false;$('progress-box').hidden=true;}
+  }finally{await finishTransfer(epoch);}
 }
 function closePreview(){if(state.previewUrl)URL.revokeObjectURL(state.previewUrl);state.previewUrl=null;$('preview-body').replaceChildren();$('preview-modal').hidden=true;}
 async function preview(file){
@@ -608,11 +670,11 @@ async function preview(file){
   closePreview();state.transferring=true;const epoch=state.epoch;const chunks=[];
   try{
     await state.provider.download(file,{write:async c=>chunks.push(c),close:async()=>{},abort:async()=>{chunks.length=0;}},
-      p=>transferProgress(file.name,p));
+      p=>{if(epoch===state.epoch)transferProgress(file.name,p);});
     if(epoch!==state.epoch)return;
     const blob=new Blob(chunks,{type:file.mime});
     $('preview-name').textContent=file.name;$('preview-type').textContent=size(file.size);
-    if(['txt','md','json','csv','log'].includes(ext)){const pre=document.createElement('pre');pre.className='preview-text';pre.textContent=await blob.text();$('preview-body').append(pre);}
+    if(['txt','md','json','csv','log'].includes(ext)){const pre=document.createElement('pre');pre.className='preview-text';pre.textContent=await blob.text();if(epoch!==state.epoch)return;$('preview-body').append(pre);}
     else{
       state.previewUrl=URL.createObjectURL(blob);
       const el=document.createElement(ext==='pdf'?'iframe':['png','jpg','jpeg','webp','gif'].includes(ext)?'img':['mp4','webm'].includes(ext)?'video':'audio');
@@ -621,7 +683,7 @@ async function preview(file){
       if(['VIDEO','AUDIO'].includes(el.tagName))el.controls=true;$('preview-body').append(el);
     }
     $('preview-download').onclick=()=>download(file);$('preview-modal').hidden=false;
-  }finally{state.transferring=false;$('progress-box').hidden=true;}
+  }finally{await finishTransfer(epoch,false);}
 }
 async function sendText(){
   const text=$('message-input').value.trim();if(!text)return;
@@ -647,9 +709,10 @@ async function removeFile(file){
   state.transferring=true;
   try{
     await removeOne(file);
+    if(epoch!==state.epoch)return;
     toast('Đã xóa file và tham chiếu Chat.');
     await refresh().catch(()=>{});
-  }finally{state.transferring=false;if(state.queue.length)runUploads().catch(e=>toast(errorText(e),true));}
+  }finally{await finishTransfer(epoch,false);}
 }
 function confirmDelete(text,{title='Xác nhận xóa',label='Xóa',danger=true,glyph='trash'}={}){
   if(state.cancelConfirmation)return Promise.resolve(false);
@@ -677,11 +740,12 @@ async function removeOne(file){
   await api(`/v1/files/${file.id}/delete-intent`,{method:'POST',body:{}});
   if(epoch!==state.epoch)throw safeError('Phiên đã thay đổi; chưa tiếp tục xóa.');
   await provider.remove(file.node_handle);
+  if(epoch!==state.epoch)throw safeError('Phiên đã thay đổi.');
   await api(`/v1/files/${file.id}/delete-confirm`,{method:'POST',body:{node_handle:file.node_handle}});
   task.status='done';state.selected.delete(file.id);
   state.files=state.files.filter(f=>f.id!==file.id);
   state.messages=state.messages.filter(m=>m.file_id!==file.id);
-  await saveJournal();renderFiles();renderChat();
+  await saveJournal();if(epoch===state.epoch){renderFiles();renderChat();}
 }
 async function deleteSelected(){
   if(state.transferring||state.queue.length)throw safeError('Chờ hàng đợi truyền tệp hoàn tất trước khi xóa.');
@@ -701,18 +765,24 @@ async function deleteSelected(){
       // One catalog refresh for the whole batch. Per-file app refresh made bulk
       // delete feel frozen and was unnecessary after each confirmed deletion.
       await refresh().catch(()=>{});
+      if(epoch!==state.epoch)return;
       toast(`Đã xóa ${deleted}/${files.length} tệp.${failed?` ${failed} tệp chưa xóa được; có thể đối soát / thử lại.`:''}`,failed>0);
     }
-  }finally{state.transferring=false;updateSelectedActions();if(state.queue.length)runUploads().catch(e=>toast(errorText(e),true));}
+  }finally{if(epoch===state.epoch){state.transferring=false;updateSelectedActions();if(state.queue.length)runUploads().catch(e=>toast(errorText(e),true));}}
 }
 async function createFolder(){
+  const epoch=state.epoch;
   const name=prompt('Tên thư mục mới:');if(!name?.trim())return;
   const task={id:crypto.randomUUID(),account_id:state.provider.account,root_handle:state.provider.rootHandle,
     parent_handle:state.provider.rootHandle,parent_id:state.folder,name:name.trim(),size:0,mime:'inode/directory',
     sha256:null,is_folder:true,status:'creating_folder'};
   state.journal.push(task);await saveJournal();
+  if(epoch!==state.epoch)return;
   const node=await state.provider.createFolder(task.id,state.provider.rootHandle);
-  task.node_handle=node.nodeId;task.status='pending_metadata';await saveJournal();await commitTask(task);await refresh();
+  if(epoch!==state.epoch)return;
+  task.node_handle=node.nodeId;task.status='pending_metadata';await saveJournal();
+  if(epoch===state.epoch)await commitTask(task);
+  if(epoch===state.epoch)await refresh();
 }
 async function rename(file){
   const name=prompt('Tên mới:',file.name);if(!name?.trim()||name===file.name)return;
@@ -755,8 +825,10 @@ for(const id of ['close-attach','attach-cancel'])$(id).onclick=()=>{$('attach-mo
 $('attach-upload').onclick=()=>{$('attach-modal').hidden=true;chooseFiles(true).catch(e=>toast(errorText(e),true));};
 $('attach-list').onclick=e=>{const b=e.target.closest('[data-attach]');if(b)attach(b.dataset.attach).catch(err=>toast(errorText(err),true));};
 $('file-picker').onchange=e=>{
+  const epoch=Number(e.target.dataset.epoch);
   const files=[...e.target.files],retryId=e.target.dataset.retry||null,attachAfter=e.target.dataset.attach==='1';
   e.target.value='';delete e.target.dataset.retry;delete e.target.dataset.attach;
+  if(epoch!==state.epoch)return;
   enqueue(files,attachAfter,retryId).catch(err=>toast(errorText(err),true));
 };
 $('file-rows').onclick=e=>{
@@ -872,7 +944,28 @@ async function start(){
   }
   if(native||mobile){
     sessionStorage.removeItem(SESSION);
+    // Persist before the first async cleanup. A crash or a failed key-store
+    // deletion must not restore device login on the next launch.
+    state.clearDeviceAccess=async(token,backend)=>{
+      const enrolling=state.biometrics?.enrolling||state.quickUnlock?.enrolling;
+      let marked=true;
+      try{blockDeviceLogin();}catch{marked=false;}
+      const cleanup=[state.quickUnlock?state.quickUnlock.clear(token):
+        mobile?mobileCall('deviceForget'):invoke('forget_device',{backend})];
+      if(mobile)cleanup.push(state.clearBiometric?state.clearBiometric(token):mobileCall('biometricForget'));
+      const results=await Promise.allSettled(cleanup);
+      const device=mobile?await mobileCall('deviceStatus'):await invoke('load_device');
+      const biometric=mobile&&await mobileCall('biometricStatus');
+      if(!marked||device.enabled||device.token||biometric?.enabled||enrolling||
+        results.some(result=>result.status==='rejected'))throw new Error('Device cleanup incomplete');
+      localStorage.removeItem(LOGOUT_PENDING);
+    };
+    if(logoutPending()){
+      $('auth-error').textContent='Lần đăng xuất trước chưa hoàn tất. Nhập mật khẩu rồi đăng xuất lại để xóa thông tin đăng nhập cũ.';
+      $('auth-error').hidden=false;
+    }
     state.quickUnlock=await initQuickUnlock({
+      blocked:logoutPending,disable:()=>lock(true),
       load:()=>mobile?mobileCall('deviceLoad'):invoke('load_device'),
       save:credential=>mobile?mobileCall('deviceSave',credential):invoke('save_device',credential),
       forget:()=>mobile?mobileCall('deviceForget'):invoke('forget_device',{backend:state.api}),
@@ -902,6 +995,7 @@ async function start(){
     $('download-folder').textContent='Downloads / MyShare';
     sessionStorage.removeItem(SESSION);
     const biometrics=await initBiometrics({call:mobileCall,api,backend:()=>state.api,session:()=>state.token,unlock,lock,
+      blocked:logoutPending,
       canEnable:()=>!state.quickUnlock?.enabled&&!state.quickUnlock?.working,
       isBusy:()=>state.transferring||state.queue.length>0,notify:toast}).catch(()=>null);
     state.clearBiometric=biometrics?.clear;
@@ -912,9 +1006,9 @@ async function start(){
   }
   if(native){
     let credential=await invoke('load_device').catch(()=>null);
-    if(credential)credential=await migrateLegacyDevice(credential);
+    if(credential&&!logoutPending())credential=await migrateLegacyDevice(credential);
     if(credential?.backend){state.api=credential.backend;localStorage.setItem('minishare.mega.api',state.api);}
-    if(credential?.token){
+    if(credential?.token&&!logoutPending()){
       if(state.quickUnlock){if(await state.quickUnlock.autoLogin())return;}
       else{try{await unlock(credential.token);return;}catch{await lock(false);}}
     }

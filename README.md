@@ -34,21 +34,22 @@ credential thử tạm rồi thu hồi. Quy trình deploy: `docs/WEB-DEPLOYMENT.
 | Database | Project **MiniShareMega**, branch `production`, schema/vault hiện có |
 | Desktop | Rust/Tauri; mặc định gọi API Functions, credential trong Windows Credential Manager |
 | MEGA | Nội dung file đi trực tiếp giữa thiết bị và MEGA |
-| Android/APK | MyShare 0.2.6 ARM64; chia sẻ hai chiều, tùy chọn tự mở; nghiệm thu thiết bị thật đang chờ |
+| Android/APK | MyShare 0.2.7 ARM64; chia sẻ hai chiều, tùy chọn tự mở; nghiệm thu thiết bị thật đang chờ |
 
 Các phần Rust/local bên dưới mô tả công cụ tương thích/rollback, không phải backend public
 của Web. Không có Render, VPS hoặc file proxy.
 
 ## Trạng thái: đang hoàn thiện và nghiệm thu
 
-- Phiên bản hiện tại: **MyShare 0.2.6** (2026-12-12) cho Web, Desktop và Android;
-  đổi tên hiển thị, chia sẻ Android hai chiều và tùy chọn tự mở không hỏi xác thực
-  trên Mobile/Desktop. Các bản vá xóa hàng loạt/khôi phục từ 0.2.5 được giữ nguyên.
+- Phiên bản hiện tại: **MyShare 0.2.7** (2026-12-12) cho Web, Desktop và Android;
+  cô lập tác vụ truyền tệp theo phiên và chặn đăng nhập thiết bị khi chưa xác nhận
+  xóa thông tin đăng nhập. Nếu gặp cảnh báo này, nhập mật khẩu, kiểm tra mục
+  Thiết bị và đăng xuất lại khi có mạng.
   Nghiệm thu cài đặt/thiết bị thật và cập nhật qua máy thứ hai vẫn đang chờ.
 
 - API Neon Functions đã deploy và đọc đúng vault + 5 file hiện có; kiểm tra CORS cho
   `https://tux1cm.github.io`, Desktop origin, chặn origin lạ, không có file proxy.
-- Test hiện tại: backend 14/14, Web 88/88, Desktop native 6/6; kết quả và giới hạn xem `docs/VERIFICATION.md`.
+- Test hiện tại: backend 14/14, Web 92/92; kết quả native và giới hạn xem `docs/VERIFICATION.md`.
 - Web đã kiểm chứng local: login MEGA, tạo folder thử, upload 1 MiB trong 2,91s,
   download trong 3,54s và SHA-256 khớp nguồn. Không proxy nội dung qua Rust/Neon.
 - Đó là PoC riêng; chưa chứng minh file lớn, mạng yếu, Android hoặc mọi đường dẫn đã PASS.
