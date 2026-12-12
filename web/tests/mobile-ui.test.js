@@ -83,7 +83,7 @@ test('Retry tasks refuses a second click while the first is still running',async
   const source=app.slice(app.indexOf('async function retryTasks(){'),app.indexOf('async function makeSink('));
   let release;
   const gate=new Promise(resolve=>{release=resolve;});
-  const state={transferring:false,retrying:false,journal:[],provider:{refresh:async()=>gate}};
+  const state={transferring:false,retrying:false,journal:[],queue:[],provider:{refresh:async()=>gate}};
   const context=vm.createContext({state,safeError:message=>new Error(message),
     refresh:async()=>{},runUploads:async()=>{},api:async()=>{},saveJournal:async()=>{},commitTask:async()=>{}});
   vm.runInContext(source,context);
@@ -92,6 +92,27 @@ test('Retry tasks refuses a second click while the first is still running',async
   await assert.rejects(context.retryTasks(),/Đang tiếp tục tác vụ/);
   release();await first;
   assert.equal(state.retrying,false);
+});
+test('Delete retry locks transfers and requires a backend intent before deleting remote bytes',async()=>{
+  const app=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
+  const source=app.slice(app.indexOf('async function retryTasks(){'),app.indexOf('async function makeSink('));
+  const events=[];let rejectIntent=true;
+  const task={id:'a',operation:'delete',node_handle:'na',account_id:'acc',root_handle:'root',status:'pending_delete'};
+  const state={epoch:1,transferring:false,retrying:false,journal:[task],queue:[],
+    provider:{account:'acc',rootHandle:'root',refresh:async()=>{},
+      remove:async()=>{assert.equal(state.transferring,true);events.push('remote');}}};
+  const context=vm.createContext({state,safeError:message=>new Error(message),
+    api:async path=>{
+      events.push(path.endsWith('delete-intent')?'intent':'confirm');
+      if(rejectIntent)throw new Error('offline');
+    },saveJournal:async()=>{},refresh:async()=>{},runUploads:async()=>{}});
+  vm.runInContext(source,context);
+  await assert.rejects(context.retryTasks(),/offline/);
+  assert.deepEqual(events,['intent']);assert.equal(state.transferring,false);
+  rejectIntent=false;events.length=0;
+  await context.retryTasks();
+  assert.deepEqual(events,['intent','remote','confirm']);
+  assert.equal(task.status,'done');assert.equal(state.transferring,false);
 });
 test('Mobile has compact layout, separate checkbox cell, and no browser help',async()=>{
   const css=await readFile(new URL('../public/style.css',import.meta.url),'utf8');

@@ -350,7 +350,7 @@ async function lock(revoke=true){
   ++state.epoch;state.stop=true;state.provider?.clear();state.provider=null;state.token='';
   state.files=[];state.messages=[];state.journal=[];state.cache=null;state.loaded=false;state.queue=[];
   state.quota=null;state.cursor=0;state.folder=null;state.selected.clear();state.recovering=false;
-  state.refreshing=false;state.refreshTask=null;state.retrying=false;state.activeUpload=null;
+  state.refreshing=false;state.refreshTask=null;state.retrying=false;state.activeUpload=null;state.transferring=false;
   sessionStorage.removeItem(SESSION);
   closePreview();for(const id of ['attach-modal','confirm-modal'])$(id).hidden=true;
   state.cancelConfirmation?.();
@@ -465,13 +465,16 @@ function nativeSource(source){
     }})};
 }
 async function retryTasks(){
-  if(state.transferring)throw safeError('Chờ tác vụ hiện tại.');
   if(state.retrying)throw safeError('Đang tiếp tục tác vụ; chờ hoàn tất.');
+  if(state.transferring)throw safeError('Chờ tác vụ hiện tại.');
   if(!state.provider)throw safeError('MEGA chưa kết nối; chưa thể tiếp tục tác vụ.');
-  state.retrying=true;
+  state.retrying=true;state.transferring=true;
+  const epoch=state.epoch,provider=state.provider;
   try{
-    await state.provider.refresh();
+    await provider.refresh();
+    if(epoch!==state.epoch)throw safeError('Phiên đã thay đổi.');
     for(const task of state.journal.filter(t=>!['done','cancelled'].includes(t.status))){
+      if(epoch!==state.epoch)throw safeError('Phiên đã thay đổi.');
       if(task.operation==='text'){
         await api('/v1/messages',{method:'POST',body:{id:task.id,text:task.text,file_id:null}});
         task.status='done';await saveJournal();continue;
@@ -479,7 +482,15 @@ async function retryTasks(){
       if(task.account_id!==state.provider.account||task.root_handle!==state.provider.rootHandle)continue;
       if(task.operation==='delete'){
         if(!task.node_handle)throw safeError('Tác vụ xóa thiếu node MEGA; cần đối soát thủ công.');
-        await state.provider.remove(task.node_handle);
+        // A durable local task may predate a failed delete-intent request.
+        // Revalidate backend state before touching remote bytes (notably folders).
+        try{await api(`/v1/files/${task.id}/delete-intent`,{method:'POST',body:{}});}
+        catch(error){
+          if(error.apiCode==='not_found'){task.status='done';await saveJournal();continue;}
+          throw error;
+        }
+        if(epoch!==state.epoch)throw safeError('Phiên đã thay đổi.');
+        await provider.remove(task.node_handle);
         await api(`/v1/files/${task.id}/delete-confirm`,{method:'POST',body:{node_handle:task.node_handle}});
         task.status='done';await saveJournal();continue;
       }
@@ -495,8 +506,13 @@ async function retryTasks(){
         if(source)state.queue.push({file:nativeSource(source),task});
       }
     }
-    await refresh();await runUploads();
-  }finally{state.retrying=false;}
+    await refresh();
+  }finally{
+    if(epoch===state.epoch){
+      state.retrying=false;state.transferring=false;
+      if(state.queue.length)runUploads().catch(e=>toast(errorText(e),true));
+    }
+  }
 }
 async function makeSink(file,picker){
   if(native){
@@ -592,8 +608,10 @@ async function attach(id){
   $('attach-modal').hidden=true;await refresh();showPage('chat');
 }
 async function removeFile(file){
+  const epoch=state.epoch;
   if(state.transferring)throw safeError('Chờ tác vụ truyền hiện tại trước khi xóa.');
   if(!await confirmDelete(`Xóa vĩnh viễn "${file.name}" trên MEGA và mọi tin đính kèm tham chiếu file này?`))return;
+  if(epoch!==state.epoch)throw safeError('Phiên đã thay đổi.');
   if(state.transferring)throw safeError('Chờ tác vụ truyền hiện tại trước khi xóa.');
   state.transferring=true;
   try{
@@ -621,6 +639,7 @@ async function removeOne(file){
   if(!task){task={operation:'delete',id:file.id,node_handle:file.node_handle,name:file.name,
     account_id:file.account_id,root_handle:file.root_handle,status:'pending_delete'};state.journal.push(task);}
   await saveJournal();
+  if(epoch!==state.epoch)throw safeError('Phiên đã thay đổi.');
   await api(`/v1/files/${file.id}/delete-intent`,{method:'POST',body:{}});
   if(epoch!==state.epoch)throw safeError('Phiên đã thay đổi; chưa tiếp tục xóa.');
   await provider.remove(file.node_handle);

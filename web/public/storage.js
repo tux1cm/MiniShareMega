@@ -37,6 +37,7 @@ export class MegaProvider {
     candidate.on('error',()=>{});
     await candidate.ready;await candidate.reload();
     await loadDriveTree(candidate);
+    if(this.#grant!==g){candidate.api.close();throw safeError('Phiên MEGA đã thay đổi.');}
     if(candidate.user!==g.user) throw safeError('Tài khoản MEGA không khớp.');
     const root=candidate.files[g.root_handle];
     let node=root;const seen=new Set();
@@ -185,9 +186,16 @@ export class MegaProvider {
   // are stable, so renaming/moving does not create another distributed transaction.
   async remove(handle) {
     if(!this.#grant)throw safeError('Chưa có quyền MEGA.');
+    if(handle===this.rootHandle)throw safeError('Không xóa thư mục gốc MiniShare.');
     if(!this.#storage)await this.refresh();
     let node=this.#storage.files[handle];
+    // A cached listing can predate an upload from another device. Absence must
+    // be verified once before allowing the backend to discard its catalog row.
+    if(!node){await this.refresh();node=this.#storage.files[handle];}
     if(!node)return;
+    // Unlike binary files, folder contents may have changed on another device.
+    // Always refresh folders before enforcing the non-recursive delete guard.
+    if(node.directory){await this.refresh();node=this.#storage.files[handle];if(!node)return;}
     this.#node(handle);
     if(node.directory&&(node.children||[]).length)throw safeError('Thư mục MEGA không rỗng; không xóa đệ quy tự động.');
     try{
@@ -195,8 +203,8 @@ export class MegaProvider {
     }catch(error){
       // A stale local tree can happen when another device already deleted it.
       // Only rescan after a failure; successful bulk deletes use the cached tree.
-      await this.refresh().catch(()=>{});
-      node=this.#storage?.files[handle];
+      await this.refresh();
+      node=this.#storage.files[handle];
       if(!node)return;
       throw error;
     }

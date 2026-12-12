@@ -105,9 +105,9 @@ test('provider deletion prunes the cached tree instead of rescanning the whole d
       const root={nodeId:'root',directory:true,children:[],parent:drive};
       const node={nodeId:'file',name:'ms-file',directory:false,parent:root,attributes:{},
         async delete(permanent){assert.equal(permanent,true);deleted++;}};
-      drive.children.push(root);root.children.push(node);
+      drive.children.push(root);if(!deleted)root.children.push(node);
       return {user:grant.user,root:drive,ready:Promise.resolve(),api:{close(){},async request(){return {f:[]};}},on(){},
-        reload:async()=>{reloads++;},files:{drive,root,file:node}};
+        reload:async()=>{reloads++;},files:deleted?{drive,root}:{drive,root,file:node}};
     }
   }
   const provider=new MegaProvider(FakeStorage);await provider.connect(grant);
@@ -117,5 +117,59 @@ test('provider deletion prunes the cached tree instead of rescanning the whole d
   assert.equal(reloads,1);
   await provider.remove('file');
   assert.equal(deleted,1);
-  assert.equal(reloads,1);
+  assert.equal(reloads,2);
+});
+test('a missing cached node is checked remotely before deletion is considered complete',async()=>{
+  let generations=0,deleted=0;
+  class FakeStorage {
+    static fromJSON(g){
+      const drive={nodeId:'drive',directory:true,children:[]};
+      const root={nodeId:'root',directory:true,children:[],parent:drive};
+      const file={nodeId:'late-file',directory:false,parent:root,async delete(){deleted++;}};
+      const files={drive,root};
+      if(++generations>1){files['late-file']=file;root.children.push(file);}
+      drive.children.push(root);
+      return {user:g.user,root:drive,files,ready:Promise.resolve(),reload:async()=>{},
+        on(){},api:{close(){},async request(){return {f:[]};}}};
+    }
+  }
+  const provider=new MegaProvider(FakeStorage);await provider.connect(grant);
+  await provider.remove('late-file');
+  assert.equal(generations,2);assert.equal(deleted,1);
+});
+test('an in-flight tree refresh cannot reconnect a cleared provider',async()=>{
+  let release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  class FakeStorage {
+    static fromJSON(g){
+      const drive={nodeId:'drive',directory:true,children:[]};
+      const root={nodeId:'root',directory:true,children:[],parent:drive};
+      drive.children.push(root);
+      return {user:g.user,root:drive,files:{drive,root},ready:gate,reload:async()=>{},
+        on(){},api:{close(){},async request(){return {f:[]};}}};
+    }
+  }
+  const provider=new MegaProvider(FakeStorage),pending=provider.connect(grant);
+  provider.clear();release();
+  await assert.rejects(pending);
+  assert.equal(provider.account,undefined);
+  await assert.rejects(provider.remove('file'));
+});
+test('folder deletion rechecks remote children and never deletes the managed root',async()=>{
+  let generations=0,deleted=0;
+  class FakeStorage {
+    static fromJSON(g){
+      const drive={nodeId:'drive',directory:true,children:[]};
+      const root={nodeId:'root',directory:true,children:[],parent:drive};
+      const folder={nodeId:'folder',directory:true,children:[],parent:root,async delete(){deleted++;}};
+      if(++generations>1)folder.children.push({nodeId:'new-child'});
+      drive.children.push(root);root.children.push(folder);
+      return {user:g.user,root:drive,files:{drive,root,folder},ready:Promise.resolve(),reload:async()=>{},
+        on(){},api:{close(){},async request(){return {f:[]};}}};
+    }
+  }
+  const provider=new MegaProvider(FakeStorage);await provider.connect(grant);
+  await assert.rejects(provider.remove('folder'));
+  await assert.rejects(provider.remove('root'));
+  assert.equal(generations,2);assert.equal(deleted,0);
 });

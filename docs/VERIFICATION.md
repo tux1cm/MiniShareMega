@@ -59,6 +59,15 @@ transfer, not local backend equivalence.
 
 ## Implemented, not yet accepted live
 
+### 0.2.5 pre-publication checks (2026-12-12)
+
+- Latest Web checks: 76 passed; backend: 14 passed.
+- Follow-up audit fixed retry deletion before backend intent, concurrent transfers
+  during retry, stale cached absence, logout during MEGA refresh, and cached folder
+  contents/root deletion guards. These are regression-tested logic fixes, not a
+  penetration-test certification.
+- Native builds/tests and signed publication are in progress; see `RELEASE-025.md`.
+
 - Product password/setup/relink flow, device enrollment and Windows Credential Manager.
 - Direct client↔MEGA adapter, encrypted retry journal, batch transfers, folders,
   catalog-only rename/move, Chat pagination/attachments and two-phase file deletion.
