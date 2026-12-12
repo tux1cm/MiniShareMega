@@ -9,17 +9,89 @@ test('Bulk delete confirms once, continues after failure, and does nothing on ca
   const source=app.slice(app.indexOf('async function deleteSelected(){'),app.indexOf('async function createFolder(){'));
   const files=['a','b','c'].map(id=>({id,is_folder:false}));
   const state={files,selected:new Set(['a','b','c']),epoch:1,transferring:false,queue:[]};
-  let confirmed=true,confirmations=0;
+  let confirmed=true,confirmations=0,refreshes=0;
   const removed=[];
   const context=vm.createContext({state,isReady:()=>true,safeError:message=>new Error(message),
     confirmDelete:async()=>{confirmations++;return confirmed;},
     removeOne:async file=>{removed.push(file.id);if(file.id==='b')throw new Error('Synthetic failure');},
+    setDeleteStatus:()=>{},refresh:async()=>{refreshes++;},
     toast:()=>{},updateSelectedActions:()=>{},runUploads:async()=>{},errorText:e=>e.message});
   vm.runInContext(source,context);
   confirmed=false;await context.deleteSelected();assert.deepEqual(removed,[]);
   state.queue=[{}];await assert.rejects(context.deleteSelected());assert.equal(confirmations,1);
   state.queue=[];confirmed=true;await context.deleteSelected();
   assert.deepEqual(removed,['a','b','c']);assert.equal(confirmations,2);assert.equal(state.transferring,false);
+  assert.equal(refreshes,1);
+});
+test('removeOne journals before the remote intent, then clears local state without another refresh',async()=>{
+  const app=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
+  const source=app.slice(app.indexOf('async function removeOne('),app.indexOf('async function deleteSelected('));
+  const file={id:'a',node_handle:'node-a',name:'a.txt',account_id:'acc',root_handle:'root'};
+  const events=[];
+  const state={epoch:1,journal:[],files:[file,{id:'b'}],messages:[{id:'m1',file_id:'a'},{id:'m2',file_id:'b'}],
+    selected:new Set(['a']),provider:{remove:async handle=>events.push('remove:'+handle)}};
+  const context=vm.createContext({state,safeError:message=>new Error(message),
+    saveJournal:async()=>events.push('save'),
+    api:async path=>events.push(path.endsWith('/delete-intent')?'intent':'confirm'),
+    renderFiles:()=>events.push('render-files'),renderChat:()=>events.push('render-chat')});
+  vm.runInContext(source,context);
+  await context.removeOne(file);
+  assert.equal(events[0],'save');
+  assert.equal(events[1],'intent');
+  assert.equal(events[2],'remove:node-a');
+  assert.equal(events[3],'confirm');
+  assert.deepEqual(events.slice(-2),['render-files','render-chat']);
+  assert.equal(state.journal.length,1);
+  assert.equal(state.journal[0].status,'done');
+  assert.deepEqual(state.files.map(f=>f.id),['b']);
+  assert.deepEqual(state.messages.map(m=>m.id),['m2']);
+  assert.equal(state.selected.size,0);
+});
+test('Concurrent refresh calls wait for the same catalog request instead of returning early',async()=>{
+  const app=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
+  const source=app.slice(app.indexOf('function refresh(initial=false){'),app.indexOf('async function loadOlder(){'));
+  const calls=[];let release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const state={token:'test',epoch:1,loaded:true,cursor:1,files:[],messages:[],refreshTask:null,refreshing:false,journal:[],selected:new Set()};
+  const context=vm.createContext({state,
+    api:async path=>{calls.push(path);await gate;return {changes:[],cursor:2,has_more:false};},
+    applyChange:()=>{},renderFiles:()=>{},renderChat:()=>{},adoptDeletingTasks:async()=>0,toast:()=>{}});
+  vm.runInContext(source,context);
+  const first=context.refresh(),second=context.refresh();
+  await Promise.resolve();
+  assert.equal(calls.length,1);
+  release();await Promise.all([first,second]);
+  assert.equal(state.refreshing,false);
+  assert.equal(state.refreshTask,null);
+});
+test('Stranded deleting files become retryable tasks once and cancelled tasks do not block adoption',async()=>{
+  const app=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
+  const source=app.slice(app.indexOf('async function adoptDeletingTasks(){'),app.indexOf('async function reconcileRecovery(){'));
+  let saves=0;
+  const state={files:[{id:'a',status:'deleting',node_handle:'na',name:'a',account_id:'acc',root_handle:'root'},
+      {id:'b',status:'deleting',node_handle:'nb',name:'b',account_id:'acc',root_handle:'root'}],
+    journal:[{operation:'delete',id:'b',status:'cancelled'}]};
+  const context=vm.createContext({state,saveJournal:async()=>{saves++;}});
+  vm.runInContext(source,context);
+  assert.equal(await context.adoptDeletingTasks(),2);
+  assert.equal(await context.adoptDeletingTasks(),0);
+  assert.equal(saves,1);
+  assert.equal(state.journal.filter(t=>t.status==='pending_delete').length,2);
+});
+test('Retry tasks refuses a second click while the first is still running',async()=>{
+  const app=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
+  const source=app.slice(app.indexOf('async function retryTasks(){'),app.indexOf('async function makeSink('));
+  let release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const state={transferring:false,retrying:false,journal:[],provider:{refresh:async()=>gate}};
+  const context=vm.createContext({state,safeError:message=>new Error(message),
+    refresh:async()=>{},runUploads:async()=>{},api:async()=>{},saveJournal:async()=>{},commitTask:async()=>{}});
+  vm.runInContext(source,context);
+  const first=context.retryTasks();
+  await Promise.resolve();
+  await assert.rejects(context.retryTasks(),/Đang tiếp tục tác vụ/);
+  release();await first;
+  assert.equal(state.retrying,false);
 });
 test('Mobile has compact layout, separate checkbox cell, and no browser help',async()=>{
   const css=await readFile(new URL('../public/style.css',import.meta.url),'utf8');

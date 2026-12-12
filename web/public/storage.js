@@ -184,12 +184,25 @@ export class MegaProvider {
   // Display names/virtual parent folders live in Neon. MEGA physical UUID locations
   // are stable, so renaming/moving does not create another distributed transaction.
   async remove(handle) {
-    await this.refresh();
-    if(!this.#storage.files[handle])return;
-    const node=this.#node(handle);
+    if(!this.#grant)throw safeError('Chưa có quyền MEGA.');
+    if(!this.#storage)await this.refresh();
+    let node=this.#storage.files[handle];
+    if(!node)return;
+    this.#node(handle);
     if(node.directory&&(node.children||[]).length)throw safeError('Thư mục MEGA không rỗng; không xóa đệ quy tự động.');
-    await node.delete(true);
-    await this.refresh();
-    if(this.#storage.files[handle])throw safeError('MEGA chưa xác nhận file đã xóa.');
+    try{
+      await node.delete(true);
+    }catch(error){
+      // A stale local tree can happen when another device already deleted it.
+      // Only rescan after a failure; successful bulk deletes use the cached tree.
+      await this.refresh().catch(()=>{});
+      node=this.#storage?.files[handle];
+      if(!node)return;
+      throw error;
+    }
+    // MEGA acknowledged the delete. Prune the cached tree instead of fetching the
+    // whole drive again after every file; the next normal refresh reconciles it.
+    if(this.#storage.files[handle]===node)delete this.#storage.files[handle];
+    if(node.parent?.children)node.parent.children=node.parent.children.filter(child=>child.nodeId!==handle);
   }
 }

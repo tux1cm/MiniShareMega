@@ -97,3 +97,25 @@ test('mock cancel never publishes a completed download',async()=>{
   await assert.rejects(provider.download({node_handle:'file',size:bytes.length,sha256:sha(bytes)},sink,()=>{}));
   assert.equal(closed,false);assert.equal(aborted,true);
 });
+test('provider deletion prunes the cached tree instead of rescanning the whole drive',async()=>{
+  let reloads=0,deleted=0;
+  class FakeStorage {
+    static fromJSON(grant){
+      const drive={nodeId:'drive',directory:true,children:[],parent:null};
+      const root={nodeId:'root',directory:true,children:[],parent:drive};
+      const node={nodeId:'file',name:'ms-file',directory:false,parent:root,attributes:{},
+        async delete(permanent){assert.equal(permanent,true);deleted++;}};
+      drive.children.push(root);root.children.push(node);
+      return {user:grant.user,root:drive,ready:Promise.resolve(),api:{close(){},async request(){return {f:[]};}},on(){},
+        reload:async()=>{reloads++;},files:{drive,root,file:node}};
+    }
+  }
+  const provider=new MegaProvider(FakeStorage);await provider.connect(grant);
+  assert.equal(reloads,1);
+  await provider.remove('file');
+  assert.equal(deleted,1);
+  assert.equal(reloads,1);
+  await provider.remove('file');
+  assert.equal(deleted,1);
+  assert.equal(reloads,1);
+});

@@ -1,6 +1,6 @@
 # Verification ledger
 
-Updated 2026-12-11. Android/APK resumed by user after Desktop/Web delivery.
+Updated 2026-12-12. Android/APK resumed by user after Desktop/Web delivery.
 Builds and mocks do not constitute live MEGA/Neon acceptance.
 
 ## Verified
@@ -11,7 +11,7 @@ Builds and mocks do not constitute live MEGA/Neon acceptance.
 | Test content integrity | `1786e74921dd6992b7905ca648ece1c1bfa876ad04f93ac2150bdd6a9c76fadb` |
 | Rust release tests | Latest rerun: 11 passed (2 crypto + 9 real SQLite/backend tests), including encrypted persistence, concurrency, idempotency, deletion cascade and Windows SQLite URL regression |
 | Rust lint | `cargo clippy --all-targets -- -D warnings` passed after origin-guard cleanup |
-| Web checks | `npm run check`: 64 passed; includes recovery/queue/update tests, bulk-delete confirmation/cancel/busy/failure cases, biometric cancellation/session-change cleanup and wrong-backend rejection, theme persistence, explicit selection mode, and timezone-independent GMT+7 file timestamps |
+| Web checks | `npm run check`: 72 passed; includes bulk-delete confirmation/cancel/busy/failure cases, single-refresh batches, concurrent-refresh coalescing, stranded-delete adoption, retry double-click guard, recovery/queue/update tests, biometric cancellation/session-change cleanup and wrong-backend rejection, theme persistence, explicit selection mode, and timezone-independent GMT+7 file timestamps |
 | Multi-client journal | Concurrent first-use keys/writes, stale unchanged task preservation, snapshot/serialized saves, operation identity and ciphertext/nonextractable key tests passed with fake IndexedDB; Web Locks exclusivity modeled |
 | Dependency audit | Latest npm install reported 0 vulnerabilities; not a cryptographic audit |
 | Windows dev build/tests | Previous dev build passed; latest `cargo test --manifest-path desktop/Cargo.toml` passed 2 unit tests (filename/backend URL validation and backward-compatible settings defaults); not GUI/native transfer acceptance |
@@ -42,6 +42,8 @@ Builds and mocks do not constitute live MEGA/Neon acceptance.
 | Android 0.2.4 build | `release/MiniShareMega.apk` 17,070,516 bytes, SHA-256 `AC3E6C3369C0FDAF5C0DD05D32F09AB32002DBC85EF21EF86F4AF91A38AF7992`; versionName 0.2.4, versionCode 2004, ARM64, minimum API 29; v3 signature and 16 KiB ZIP alignment verified with the same certificate; real-device installation/background transfer not accepted |
 | 5 GB policy | Web/backend/Rust/recovery share a 5 GiB per-file cap; exact boundary accepted and +1 byte rejected; oversized selections show a warning, skip only those files and never enter the journal/queue; 67 Web, 14 backend and 11 Rust tests passed; synthetic preview exercised the real file-picker/toast path |
 | Public 0.2.4 publication | GitHub Releases `v0.2.4` public with EXE 14,089,216 bytes, APK 17,070,516 bytes and signed `update.json`; remote asset digests matched local SHA-256, manifest signature verified against the pinned key, retention is exactly `v0.2.4`/`v0.2.3`/`v0.2.2`, and Pages served `version: 0.2.4` with `limits.js` reachable |
+| Bulk-delete hang fix | Per-file MEGA drive rescans and per-file catalog refreshes removed: deletion now prunes the cached MEGA tree, the batch refreshes metadata once, shows `Đang xóa i/N`, keeps later files going after a failure, and adopts backend `deleting` files as retryable tasks. Synthetic Web tests pass; live 3–4 file acceptance on the user's account pending |
+| Post-0.2.4 audit | Reviewed auth/CORS/rate limits, parameterized SQL, body bounds, CSP/`innerHTML` escaping, update signature/hash/URL pinning, Android installer/signing checks, biometric token storage and deletion receipts. Fixed refresh early-return, retry double-click, wrong folder-retry control, stale selection across folders/search and cancelled-delete adoption. `npm audit --omit=dev`: 0 vulnerabilities; not a full security certification |
 | Backend 0.2.4 deploy | Neon Functions `miniapi` applied to project MiniShareMega, branch `production`; `/v1/setup/status` returned `configured:true, mode:neon-postgres` after deployment |
 | Public 0.2.3 publication | GitHub Releases `v0.2.3` public with EXE 14,089,216 bytes, APK 17,066,420 bytes and signed `update.json`; remote asset digests matched local SHA-256, manifest signature verified against the pinned key, retention is exactly `v0.2.3`/`v0.2.2`/`v0.2.1`, and Pages `/version.json` served `0.2.3` with `theme.js`/`time.js` reachable |
 | Desktop restart | Full process stop/reopen auto-unlocked from Windows Credential Manager against the Functions API; 5/5 ready files and Neon mode shown |
@@ -102,5 +104,9 @@ transfer, not local backend equivalence.
 - Web files above 64 MiB require File System Access support.
 - Large-video seek and DOCX previews remain incomplete.
 - Android foreground notification does not establish durable background transfer.
+- Android biometrics fall back to the MiniShare password after a Keystore key is
+  invalidated by a new biometric enrollment; re-enable biometrics after signing in.
+- Bulk delete still performs one MEGA API call per file, so very large batches can be
+  slowed or throttled by MEGA even though the local tree is no longer rescanned.
 
 Not production-certified.

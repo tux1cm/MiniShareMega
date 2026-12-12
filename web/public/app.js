@@ -20,7 +20,8 @@ async function foreground(start){
 }
 const state={token:'',api:localStorage.getItem('minishare.mega.api')||API_BASE,epoch:0,files:[],messages:[],
   cursor:0,before:null,more:false,folder:null,page:'files',provider:null,cache:null,journal:[],queue:[],
-   transferring:false,stop:false,quota:null,loaded:false,refreshing:false,recovering:false,previewUrl:null,selected:new Set(),selecting:false};
+   transferring:false,stop:false,quota:null,loaded:false,refreshing:false,refreshTask:null,recovering:false,retrying:false,
+   previewUrl:null,selected:new Set(),selecting:false};
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icon=name=>`<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const size=n=>n>=1073741824?(n/1073741824).toFixed(1)+' GB':n>=1048576?(n/1048576).toFixed(1)+' MB':n>=1024?(n/1024).toFixed(1)+' KB':n+' B';
@@ -80,7 +81,13 @@ function renderTasks(){
   for(const task of pending){
     const p=document.createElement('p');p.textContent=`${task.name} — ${task.status}`;
     const queued=state.queue.some(q=>q.task.id===task.id),active=state.activeUpload===task.id;
-    if(!task.node_handle&&!queued&&!active){const button=document.createElement('button');button.className='button subtle';button.textContent='Chọn lại file nguồn';
+    if(task.operation==='delete'&&!queued&&!active){const button=document.createElement('button');button.className='button danger-outline';button.textContent='Tiếp tục xóa';
+      button.onclick=()=>retryTasks().catch(e=>toast(errorText(e),true));p.append(' ',button);}
+    else if((task.is_folder||task.node_handle)&&!queued&&!active){
+      const button=document.createElement('button');button.className='button subtle';
+      button.textContent=task.is_folder&&!task.node_handle?'Tiếp tục tạo thư mục':'Tiếp tục';
+      button.onclick=()=>retryTasks().catch(e=>toast(errorText(e),true));p.append(' ',button);}
+    else if(task.operation!=='text'&&!queued&&!active){const button=document.createElement('button');button.className='button subtle';button.textContent='Chọn lại file nguồn';
       button.onclick=()=>{$('file-picker').dataset.retry=task.id;$('file-picker').click();};p.append(' ',button);}
     if(queued||active){const button=document.createElement('button');button.className='button danger-outline';button.textContent='Hủy tệp';
       button.onclick=()=>cancelUpload(task.id).catch(e=>toast(errorText(e),true));p.append(' ',button);}
@@ -120,7 +127,7 @@ function renderFiles(){
   while(f&&!seen.has(f.id)){seen.add(f.id);chain.unshift({id:f.id,name:f.name});f=fileById(f.parent_id);}crumbs.push(...chain);
   $('breadcrumbs').hidden=chain.length===0;
   $('breadcrumbs').replaceChildren(...crumbs.map(c=>{const b=document.createElement('button');b.className='button subtle';b.textContent=c.name;
-    b.onclick=()=>{state.folder=c.id;renderFiles();};return b;}));
+    b.onclick=()=>openFolder(c.id);return b;}));
   renderAttach();
 }
 function updateSelectedActions(){
@@ -131,11 +138,18 @@ function updateSelectedActions(){
   $('selection-toggle').hidden=state.selecting;
   $('selection-toggle').disabled=!state.files.some(f=>!f.is_folder&&isReady(f));
 }
+function setDeleteStatus(text){const label=$('selection-count');if(label)label.textContent=text;}
 function setSelecting(enabled,render=true){
   state.selecting=enabled;
   if(!enabled)state.selected.clear();
   $('page-files').classList.toggle('selecting',enabled);
   if(render)renderFiles();else updateSelectedActions();
+}
+function openFolder(id){
+  // Bulk actions apply to the folder that is currently visible. Leaving the
+  // selection active while browsing elsewhere risked deleting unseen files.
+  if(state.selecting)setSelecting(false,false);
+  state.folder=id;renderFiles();
 }
 function closeFileMenu(restoreFocus=false){
   $('file-menu').hidden=true;
@@ -165,7 +179,7 @@ function openFileMenu(file,anchor){
 function fileAction(action,file,anchor){
   if(action==='menu'){openFileMenu(file,anchor);return;}
   closeMenus();
-  if(action==='open'){state.folder=file.id;renderFiles();return;}
+  if(action==='open'){openFolder(file.id);return;}
   if(action==='select'){
     if(file.is_folder||!isReady(file))return;
     state.selected.has(file.id)?state.selected.delete(file.id):state.selected.add(file.id);
@@ -211,14 +225,20 @@ function renderAttach(){
 }
 function applyChange(change){
   const {kind,id,data}=change;
-  if(kind==='file.upsert'){const index=state.files.findIndex(f=>f.id===id);if(index<0)state.files.push(data);else state.files[index]=data;}
-  if(kind==='file.delete'){state.files=state.files.filter(f=>f.id!==id);state.messages=state.messages.filter(m=>m.file_id!==id);}
+  if(kind==='file.upsert'){const index=state.files.findIndex(f=>f.id===id);if(index<0)state.files.push(data);else state.files[index]=data;
+    if(data.status!=='ready')state.selected.delete(id);}
+  if(kind==='file.delete'){state.files=state.files.filter(f=>f.id!==id);state.messages=state.messages.filter(m=>m.file_id!==id);state.selected.delete(id);}
   if(kind==='message.upsert'){const index=state.messages.findIndex(m=>m.id===id);if(index<0)state.messages.push(data);else state.messages[index]=data;}
   if(kind==='message.delete')state.messages=state.messages.filter(m=>m.id!==id);
 }
-async function refresh(initial=false){
-  if(!state.token||state.refreshing)return;state.refreshing=true;const epoch=state.epoch;
-  try{
+function refresh(initial=false){
+  if(!state.token)return Promise.resolve();
+  // Callers that ask for a refresh while one is running must wait for that same
+  // request instead of returning early and then acting on a stale catalog.
+  if(state.refreshTask)return state.refreshTask;
+  const epoch=state.epoch;
+  state.refreshing=true;
+  const task=(async()=>{
     if(initial||!state.loaded){
       const snapshot=await api('/v1/snapshot');const history=await api('/v1/messages?limit=50');
       if(epoch!==state.epoch)return;
@@ -233,7 +253,17 @@ async function refresh(initial=false){
       state.cursor=delta.cursor;more=delta.has_more;
     }
     renderFiles();renderChat();
-  }finally{state.refreshing=false;}
+    if(!initial){
+      // A file can be marked deleting by another tab whose confirmation failed.
+      // Surface it as a retryable journal task instead of leaving it stranded.
+      const adopted=await adoptDeletingTasks().catch(()=>0);
+      if(adopted)toast(`${adopted} tệp xóa dở dang; bấm “Tiếp tục xóa” trong tác vụ chờ để hoàn tất.`,true);
+    }
+  })();
+  state.refreshTask=task;
+  const clear=()=>{if(state.refreshTask===task){state.refreshTask=null;state.refreshing=false;}};
+  task.then(clear,clear);
+  return task;
 }
 async function loadOlder(){
   if(!state.more)return;const oldHeight=$('chat-scroll').scrollHeight;
@@ -241,6 +271,17 @@ async function loadOlder(){
   state.messages=[...page.messages.reverse().filter(m=>!known.has(m.id)),...state.messages];
   state.before=page.next_cursor;state.more=page.has_more;renderChat();
   $('chat-scroll').scrollTop=$('chat-scroll').scrollHeight-oldHeight;
+}
+async function adoptDeletingTasks(){
+  let added=0;
+  for(const file of state.files.filter(f=>f.status==='deleting')){
+    if(state.journal.some(t=>t.operation==='delete'&&t.id===file.id&&!['done','cancelled'].includes(t.status)))continue;
+    state.journal.push({operation:'delete',id:file.id,node_handle:file.node_handle,name:file.name,
+      account_id:file.account_id,root_handle:file.root_handle,status:'pending_delete'});
+    added++;
+  }
+  if(added)await saveJournal();
+  return added;
 }
 async function reconcileRecovery(){
   if(state.recovering||state.transferring||!state.provider)return;
@@ -274,12 +315,14 @@ async function reconcileRecovery(){
 }
 async function unlock(token){
   state.token=token;const epoch=++state.epoch;
+  state.refreshing=false;state.refreshTask=null;state.retrying=false;
   const {mega}=await api('/v1/storage/session');
   state.cache=new PrivateCache(`${state.api}|${mega.user}|${mega.root_handle}`);
   const cached=await state.cache.load();state.journal=cached?.journal||[];
   const provider=new MegaProvider();state.provider=provider;
   // Chat/catalog may load while MEGA reconnects; storage failure does not silently destroy metadata.
   await refresh(true);
+  const adopted=await adoptDeletingTasks();
   let storageError=false;
   try{await provider.connect(mega);state.quota=await provider.quota();}
   catch{storageError=true;toast('Đã mở MiniShare; kết nối MEGA chưa sẵn sàng. Chat vẫn dùng được.',true);}
@@ -292,6 +335,7 @@ async function unlock(token){
   $('mobile-status').textContent='Đã kết nối';
   $('mega-info').textContent=storageError?'MEGA chưa kết nối. Kiểm tra mạng hoặc liên kết lại.':'Đã liên kết MEGA; không cần đăng nhập MEGA khi sử dụng hằng ngày.';
   renderFiles();renderChat();renderTasks();showPage(state.page);
+  if(adopted)toast(`${adopted} tệp xóa dở dang; bấm “Tiếp tục xóa” trong tác vụ chờ để hoàn tất.`,true);
   if(native){
     $('auth-title').textContent='Desktop';$('choose-download-folder').hidden=false;
     $('desktop-window-card').hidden=false;$('desktop-note-card').hidden=false;
@@ -306,6 +350,7 @@ async function lock(revoke=true){
   ++state.epoch;state.stop=true;state.provider?.clear();state.provider=null;state.token='';
   state.files=[];state.messages=[];state.journal=[];state.cache=null;state.loaded=false;state.queue=[];
   state.quota=null;state.cursor=0;state.folder=null;state.selected.clear();state.recovering=false;
+  state.refreshing=false;state.refreshTask=null;state.retrying=false;state.activeUpload=null;
   sessionStorage.removeItem(SESSION);
   closePreview();for(const id of ['attach-modal','confirm-modal'])$(id).hidden=true;
   state.cancelConfirmation?.();
@@ -421,31 +466,37 @@ function nativeSource(source){
 }
 async function retryTasks(){
   if(state.transferring)throw safeError('Chờ tác vụ hiện tại.');
-  await state.provider.refresh();
-  for(const task of state.journal.filter(t=>!['done','cancelled'].includes(t.status))){
-    if(task.operation==='text'){
-      await api('/v1/messages',{method:'POST',body:{id:task.id,text:task.text,file_id:null}});
-      task.status='done';await saveJournal();continue;
+  if(state.retrying)throw safeError('Đang tiếp tục tác vụ; chờ hoàn tất.');
+  if(!state.provider)throw safeError('MEGA chưa kết nối; chưa thể tiếp tục tác vụ.');
+  state.retrying=true;
+  try{
+    await state.provider.refresh();
+    for(const task of state.journal.filter(t=>!['done','cancelled'].includes(t.status))){
+      if(task.operation==='text'){
+        await api('/v1/messages',{method:'POST',body:{id:task.id,text:task.text,file_id:null}});
+        task.status='done';await saveJournal();continue;
+      }
+      if(task.account_id!==state.provider.account||task.root_handle!==state.provider.rootHandle)continue;
+      if(task.operation==='delete'){
+        if(!task.node_handle)throw safeError('Tác vụ xóa thiếu node MEGA; cần đối soát thủ công.');
+        await state.provider.remove(task.node_handle);
+        await api(`/v1/files/${task.id}/delete-confirm`,{method:'POST',body:{node_handle:task.node_handle}});
+        task.status='done';await saveJournal();continue;
+      }
+      if(task.is_folder&&!task.node_handle){
+        task.node_handle=(await state.provider.createFolder(task.id,state.provider.rootHandle)).nodeId;
+        task.status='pending_metadata';await saveJournal();
+      }
+      if(task.node_handle){
+        if(!await state.provider.exists(task.node_handle))throw safeError('File remote đã mất; không commit.');
+        await commitTask(task);
+      }else if(native&&task.source_id){
+        const source=await invoke('source_info',{id:task.source_id}).catch(()=>null);
+        if(source)state.queue.push({file:nativeSource(source),task});
+      }
     }
-    if(task.account_id!==state.provider.account||task.root_handle!==state.provider.rootHandle)continue;
-    if(task.operation==='delete'){
-      await state.provider.remove(task.node_handle);
-      await api(`/v1/files/${task.id}/delete-confirm`,{method:'POST',body:{node_handle:task.node_handle}});
-      task.status='done';await saveJournal();continue;
-    }
-    if(task.is_folder&&!task.node_handle){
-      task.node_handle=(await state.provider.createFolder(task.id,state.provider.rootHandle)).nodeId;
-      task.status='pending_metadata';await saveJournal();
-    }
-    if(task.node_handle){
-      if(!await state.provider.exists(task.node_handle))throw safeError('File remote đã mất; không commit.');
-      await commitTask(task);
-    }else if(native&&task.source_id){
-      const source=await invoke('source_info',{id:task.source_id}).catch(()=>null);
-      if(source)state.queue.push({file:nativeSource(source),task});
-    }
-  }
-  await refresh();await runUploads();
+    await refresh();await runUploads();
+  }finally{state.retrying=false;}
 }
 async function makeSink(file,picker){
   if(native){
@@ -545,8 +596,11 @@ async function removeFile(file){
   if(!await confirmDelete(`Xóa vĩnh viễn "${file.name}" trên MEGA và mọi tin đính kèm tham chiếu file này?`))return;
   if(state.transferring)throw safeError('Chờ tác vụ truyền hiện tại trước khi xóa.');
   state.transferring=true;
-  try{await removeOne(file);toast('Đã xóa file và tham chiếu Chat.');}
-  finally{state.transferring=false;if(state.queue.length)runUploads().catch(e=>toast(errorText(e),true));}
+  try{
+    await removeOne(file);
+    toast('Đã xóa file và tham chiếu Chat.');
+    await refresh().catch(()=>{});
+  }finally{state.transferring=false;if(state.queue.length)runUploads().catch(e=>toast(errorText(e),true));}
 }
 function confirmDelete(text){
   if(state.cancelConfirmation)return Promise.resolve(false);
@@ -561,14 +615,20 @@ function confirmDelete(text){
 }
 async function removeOne(file){
   const provider=state.provider,epoch=state.epoch;
-  await api(`/v1/files/${file.id}/delete-intent`,{method:'POST',body:{}});
-  if(epoch!==state.epoch)throw safeError('Phiên đã thay đổi; chưa tiếp tục xóa.');
+  // Write the durable intent before the destructive metadata change so a crash
+  // or offline tab can always resume the deletion instead of stranding the file.
   let task=state.journal.find(t=>t.operation==='delete'&&t.id===file.id&&t.status!=='done');
   if(!task){task={operation:'delete',id:file.id,node_handle:file.node_handle,name:file.name,
     account_id:file.account_id,root_handle:file.root_handle,status:'pending_delete'};state.journal.push(task);}
-  await saveJournal();await provider.remove(file.node_handle);
+  await saveJournal();
+  await api(`/v1/files/${file.id}/delete-intent`,{method:'POST',body:{}});
+  if(epoch!==state.epoch)throw safeError('Phiên đã thay đổi; chưa tiếp tục xóa.');
+  await provider.remove(file.node_handle);
   await api(`/v1/files/${file.id}/delete-confirm`,{method:'POST',body:{node_handle:file.node_handle}});
-  task.status='done';state.selected.delete(file.id);await saveJournal();await refresh();
+  task.status='done';state.selected.delete(file.id);
+  state.files=state.files.filter(f=>f.id!==file.id);
+  state.messages=state.messages.filter(m=>m.file_id!==file.id);
+  await saveJournal();renderFiles();renderChat();
 }
 async function deleteSelected(){
   if(state.transferring||state.queue.length)throw safeError('Chờ hàng đợi truyền tệp hoàn tất trước khi xóa.');
@@ -578,11 +638,18 @@ async function deleteSelected(){
   if(epoch!==state.epoch||state.transferring||state.queue.length)throw safeError('Phiên hoặc tác vụ đã thay đổi. Chọn lại tệp cần xóa.');
   state.transferring=true;let deleted=0,failed=0;
   try{
-    for(const file of files){
+    for(const [index,file] of files.entries()){
       if(epoch!==state.epoch)break;
+      setDeleteStatus(`Đang xóa ${index+1}/${files.length}: ${file.name}`);
       try{await removeOne(file);deleted++;}catch{failed++;}
     }
-    if(epoch===state.epoch)toast(`Đã xóa ${deleted}/${files.length} tệp.${failed?` ${failed} tệp chưa xóa được; có thể đối soát / thử lại.`:''}`,failed>0);
+    if(epoch===state.epoch){
+      setDeleteStatus('Đang cập nhật danh sách…');
+      // One catalog refresh for the whole batch. Per-file app refresh made bulk
+      // delete feel frozen and was unnecessary after each confirmed deletion.
+      await refresh().catch(()=>{});
+      toast(`Đã xóa ${deleted}/${files.length} tệp.${failed?` ${failed} tệp chưa xóa được; có thể đối soát / thử lại.`:''}`,failed>0);
+    }
   }finally{state.transferring=false;updateSelectedActions();if(state.queue.length)runUploads().catch(e=>toast(errorText(e),true));}
 }
 async function createFolder(){
@@ -619,7 +686,8 @@ async function listDevices(){
   }
 }
 $$('[data-page]').forEach(b=>b.onclick=()=>showPage(b.dataset.page));
-$('file-search').oninput=renderFiles;$('attach-search').oninput=renderAttach;
+$('file-search').oninput=()=>{if(state.selecting)setSelecting(false,false);renderFiles();};
+$('attach-search').oninput=renderAttach;
 for(const id of ['refresh-files','refresh-chat'])$(id).onclick=async()=>{
   try{
     await refresh();
