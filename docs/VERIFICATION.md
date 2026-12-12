@@ -66,7 +66,10 @@ transfer, not local backend equivalence.
   during retry, stale cached absence, logout during MEGA refresh, and cached folder
   contents/root deletion guards. These are regression-tested logic fixes, not a
   penetration-test certification.
-- Native builds/tests and signed publication are in progress; see `RELEASE-025.md`.
+- Desktop native tests: 6 passed. EXE/APK 0.2.5 built and published; uploaded
+  SHA-256 values matched local artifacts, signed manifest verified, Android v3
+  signature and 16 KiB alignment passed, and Pages serves 0.2.5. GitHub/local
+  retention is 0.2.5 / 0.2.4 / 0.2.3; see `RELEASE-025.md`.
 
 - Product password/setup/relink flow, device enrollment and Windows Credential Manager.
 - Direct client↔MEGA adapter, encrypted retry journal, batch transfers, folders,

@@ -1,6 +1,6 @@
 # MiniShare 0.2.5 - bulk deletion and recovery hardening
 
-Release date: 2026-12-12. Publication pending artifact verification.
+Release date: 2026-12-12. Published as GitHub release `v0.2.5`.
 
 ## Changes
 
@@ -36,6 +36,11 @@ test certificate. A final incremental build confirmed the current sources.
 
 GitHub Actions checks and Pages deployment passed; public `version.json` serves
 0.2.5 with release date 2026-12-12.
+
+Publication verified: both uploaded installers matched local SHA-256 values;
+`update.json` is Ed25519-signed with the pinned key. Public release assets and
+manifest version were rechecked. GitHub Releases and local archives retain
+0.2.5 / 0.2.4 / 0.2.3. Real-device acceptance remains pending.
 
 Tests exercise synthetic providers and failure paths, not deletion of the user's
 real files. Live bulk deletion, weak-network behavior, Android installation and
