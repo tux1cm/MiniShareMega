@@ -67,6 +67,9 @@ transfer, not local backend equivalence.
   opening implemented. 88 Web and 14 backend tests passed.
 - Android Kotlin compilation and merged SEND/SEND_MULTIPLE manifest checks passed.
   No Android device is attached; real share/Keystore/chooser acceptance is pending.
+- Local 0.2.6 EXE/APK built: MyShare product/launcher labels verified, Android
+  versionCode 2006 and legacy package ID preserved. APK v3 certificate/16 KiB
+  alignment passed, and local signed manifest generated. Not yet published.
 - See `RELEASE-026.md` for constraints and build/publication state.
 
 ### 0.2.5 pre-publication checks (2026-12-12)

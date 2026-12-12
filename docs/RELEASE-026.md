@@ -1,6 +1,6 @@
 # MyShare 0.2.6
 
-Release date: 2026-12-12. Build/verification in progress; not published.
+Release date: 2026-12-12. Local builds verified; not published.
 
 ## Branding and compatibility
 
@@ -58,6 +58,20 @@ authenticated session and confirmation; it does not remove backend authenticatio
 Latest automated checks: 88 Web tests, 14 backend tests and 6 Desktop native
 release tests passed. Static Web packaging and Android plugin Kotlin/merged
 manifest checks passed (API 29 compatibility deprecation warnings only).
+
+## Local artifacts
+
+- Windows: `release/MiniShareMega.exe`, 14,109,696 bytes, SHA-256
+  `62F555A94031AAA186F74BC90DDD48A02BAC62EA898C53993ED381D799029BD2`.
+  Product name/description MyShare; file/product version 0.2.6.
+- Android: `release/MiniShareMega.apk`, 17,103,340 bytes, SHA-256
+  `6156E4411F87AB6601E053A774376DD74130444E09288CC57D8090C577812D13`.
+  Application label MyShare, versionName 0.2.6, versionCode 2006, ARM64, minimum
+  API 29. Existing APK v3 certificate and 16 KiB ZIP alignment verified.
+- Merged manifest contains SEND/SEND_MULTIPLE on the existing main activity and
+  the non-exported share FileProvider; application backup remains disabled.
+- Local Ed25519 manifest `release/update.json` generated with the existing key,
+  matched to these artifact sizes/hashes. No new GitHub Release published yet.
 
 Web tests cover unlock/confirmation/session gates, native read/write chunk bounds,
 share cancellation/hash failure, credential opt-in/cancel/revocation, backend
