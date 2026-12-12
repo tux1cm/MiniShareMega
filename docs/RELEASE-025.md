@@ -22,6 +22,12 @@ Web checks: 76 passed, including deletion-intent failure ordering, transfer
 exclusion during retry, stale cached absence, logout during tree refresh, and
 folder/root deletion guards.
 
+Backend checks: 14 passed. Desktop release unit tests: 6 passed, covering settings,
+filename/backend validation and signed-update verification/tamper rejection.
+
+Windows artifact: `release/MiniShareMega.exe`, 14,097,408 bytes, SHA-256
+`180294B34F757FCA5CEA98E9DC54D85DA5A74C6A8329CD33A0A2AAB1EC8FA042`.
+
 Tests exercise synthetic providers and failure paths, not deletion of the user's
 real files. Live bulk deletion, weak-network behavior, Android installation and
 cross-machine Windows updates still require acceptance.
