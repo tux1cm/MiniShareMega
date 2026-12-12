@@ -28,6 +28,15 @@ filename/backend validation and signed-update verification/tamper rejection.
 Windows artifact: `release/MiniShareMega.exe`, 14,097,408 bytes, SHA-256
 `180294B34F757FCA5CEA98E9DC54D85DA5A74C6A8329CD33A0A2AAB1EC8FA042`.
 
+Android artifact: `release/MiniShareMega.apk`, 17,070,516 bytes, SHA-256
+`0ED14EEA0A9F967D4822B0BEB234854A8CDB5D0EA4578F228DB4A7D64719E5B6`.
+Package `com.minishare.mega`, versionName 0.2.5, versionCode 2005, ARM64, minimum
+API 29. APK v3 signature and 16 KiB ZIP alignment passed with the preserved local
+test certificate. A final incremental build confirmed the current sources.
+
+GitHub Actions checks and Pages deployment passed; public `version.json` serves
+0.2.5 with release date 2026-12-12.
+
 Tests exercise synthetic providers and failure paths, not deletion of the user's
 real files. Live bulk deletion, weak-network behavior, Android installation and
 cross-machine Windows updates still require acceptance.
