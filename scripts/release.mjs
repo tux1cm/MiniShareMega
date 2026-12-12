@@ -75,7 +75,7 @@ export async function publish(version,date,folder){
   const releases=await request('/releases?per_page=100');
   if(releases.some(r=>r.tag_name===`v${version}`))throw new Error('Release already exists; never overwrite published versions');
   const release=await request('/releases',{method:'POST',body:{tag_name:`v${version}`,target_commitish:'main',
-    name:`MiniShare ${version} · ${date}`,body:`Version: ${version}\nRelease date: ${date}\nWindows x64 portable + Android 10+ ARM64.\nSigned update manifest. Android requires system installation confirmation.`,draft:true}});
+    name:`MyShare ${version} · ${date}`,body:`Version: ${version}\nRelease date: ${date}\nWindows x64 portable + Android 10+ ARM64.\nSigned update manifest. Android requires system installation confirmation.\nFormerly MiniShare. Legacy package/asset identifiers are preserved for in-place upgrades.`,draft:true}});
   for(const name of [...names,'update.json']){
     const bytes=await readFile(path.join(folder,name));
     const asset=await request(release.upload_url.replace(/\{.*$/,'')+`?name=${name}`,{method:'POST',upload:true,body:bytes});

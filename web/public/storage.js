@@ -32,7 +32,7 @@ export class MegaProvider {
   async refresh() {
     if(!this.#grant) throw safeError('Chưa có quyền MEGA.');
     const g=this.#grant;
-    const candidate=this.#Storage.fromJSON({key:g.key,sid:g.sid,user:g.user,name:'MiniShare',
+    const candidate=this.#Storage.fromJSON({key:g.key,sid:g.sid,user:g.user,name:'MyShare',
       options:options(this.#fetch)});
     candidate.on('error',()=>{});
     await candidate.ready;await candidate.reload();
@@ -44,7 +44,7 @@ export class MegaProvider {
     while(node&&node.nodeId!==candidate.root.nodeId&&!seen.has(node.nodeId)){
       seen.add(node.nodeId);node=node.parent;
     }
-    if(!root?.directory||root===candidate.root||node!==candidate.root) throw safeError('Thư mục MiniShare không còn hợp lệ.');
+    if(!root?.directory||root===candidate.root||node!==candidate.root) throw safeError('Thư mục MyShare không còn hợp lệ.');
     this.#storage?.api.close();this.#storage=candidate;
   }
   clear(){this.cancel();this.#storage?.api.close();this.#storage=null;this.#grant=null;}
@@ -54,7 +54,7 @@ export class MegaProvider {
     if(!node) throw safeError('Không tìm thấy file trên MEGA. Hãy làm mới hoặc đối soát.');
     let parent=node;const seen=new Set();
     while(parent&&parent.nodeId!==this.rootHandle&&!seen.has(parent.nodeId)){seen.add(parent.nodeId);parent=parent.parent;}
-    if(parent?.nodeId!==this.rootHandle) throw safeError('File nằm ngoài thư mục MiniShare.');
+    if(parent?.nodeId!==this.rootHandle) throw safeError('File nằm ngoài thư mục MyShare.');
     return node;
   }
   async quota() {
@@ -186,7 +186,7 @@ export class MegaProvider {
   // are stable, so renaming/moving does not create another distributed transaction.
   async remove(handle) {
     if(!this.#grant)throw safeError('Chưa có quyền MEGA.');
-    if(handle===this.rootHandle)throw safeError('Không xóa thư mục gốc MiniShare.');
+    if(handle===this.rootHandle)throw safeError('Không xóa thư mục gốc MyShare.');
     if(!this.#storage)await this.refresh();
     let node=this.#storage.files[handle];
     // A cached listing can predate an upload from another device. Absence must

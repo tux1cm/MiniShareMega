@@ -6,6 +6,8 @@ import {initUpdates} from './updates.js';
 import {initBiometrics} from './biometrics.js';
 import {formatTimestamp} from './time.js';
 import {MAX_FILE_BYTES} from './limits.js';
+import {initSharing} from './sharing.js';
+import {initQuickUnlock} from './quick-unlock.js';
 
 const $=id=>document.getElementById(id),$$=selector=>[...document.querySelectorAll(selector)];
 const SESSION='minishare.mega.web-session';
@@ -47,7 +49,7 @@ function errorText(error){
     binding_mismatch:'Sai tài khoản/thư mục MEGA.',folder_not_empty:'Thư mục còn file; chuyển hoặc xóa từng file trước.',
     folder_cycle:'Không thể chuyển thư mục vào chính nó hoặc thư mục con.',file_not_ready:'File chưa sẵn sàng hoặc đang xóa.',
     metadata_unavailable:'Backend/database chưa sẵn sàng. Giữ tác vụ để thử lại.',invalid_name:'Tên không hợp lệ.',
-    invalid_parent:'Thư mục đích không hợp lệ.',session_expired:'Phiên hết hạn. Nhập lại mật khẩu MiniShare.'};
+    invalid_parent:'Thư mục đích không hợp lệ.',session_expired:'Phiên hết hạn. Nhập lại mật khẩu MyShare.'};
   return messages[code]||displayError(error);
 }
 async function api(path,{method='GET',body,token=state.token,signal}={}){
@@ -99,6 +101,7 @@ async function cancelUpload(id){
   const item=state.queue.find(q=>q.task.id===id);
   if(!item)return;
   state.queue=state.queue.filter(q=>q.task.id!==id);item.task.status='cancelled';
+  if(item.task.shared_id){await state.sharing?.forget(item.task.shared_id);delete item.task.shared_id;}
   await saveJournal();
 }
 function renderFiles(){
@@ -109,7 +112,7 @@ function renderFiles(){
   $('stat-total').textContent=binaries.length;$('stat-ready').textContent=ready.length;
   $('stat-size').textContent=state.quota?`${size(state.quota.used)} / ${size(state.quota.total)}`:size(ready.reduce((n,f)=>n+f.size,0));
   $('storage-summary-value').textContent=state.quota?`${size(state.quota.used)} / ${size(state.quota.total)}`:
-    `${size(ready.reduce((n,f)=>n+f.size,0))} trong MiniShare`;
+    `${size(ready.reduce((n,f)=>n+f.size,0))} trong MyShare`;
   $('file-summary').textContent=`${list.length} mục`;$('file-empty').hidden=list.length>0;
   $('file-empty').querySelector('p').textContent=query?'Thử một tên khác hoặc xóa từ khóa tìm kiếm.':'Thêm tệp đầu tiên để dùng chung trên các thiết bị.';
   $('file-empty').querySelector('h3').textContent=query?'Không tìm thấy tệp':'Kho tệp của bạn';
@@ -167,9 +170,10 @@ function openFileMenu(file,anchor){
   closeMenus();state.menuAnchor=anchor;
   const actions=file.is_folder?[['open','Mở thư mục','files']]:
     [['preview','Xem trước','eye'],['download','Tải xuống','download'],['attach','Đính kèm Chat','paperclip'],['select','Chọn tệp','check']];
+  if(mobile&&!file.is_folder)actions.splice(2,0,['share','Chia sẻ sang ứng dụng khác','upload']);
   actions.push(['rename','Đổi tên','file'],['move','Di chuyển','files'],['delete','Xóa tệp','trash']);
   const menu=$('file-menu');
-  menu.innerHTML=actions.map(([action,label,glyph])=>`<button role="menuitem" class="${action==='delete'?'delete':''}" data-action="${action}" data-id="${file.id}" ${['preview','download','attach','select'].includes(action)&&!isReady(file)?'disabled':''}>${icon(glyph)}${label}</button>`).join('');
+  menu.innerHTML=actions.map(([action,label,glyph])=>`<button role="menuitem" class="${action==='delete'?'delete':''}" data-action="${action}" data-id="${file.id}" ${['preview','download','share','attach','select'].includes(action)&&!isReady(file)?'disabled':''}>${icon(glyph)}${label}</button>`).join('');
   menu.hidden=false;anchor.setAttribute('aria-expanded','true');
   const rect=anchor.getBoundingClientRect();
   menu.style.left=Math.max(8,Math.min(rect.right-menu.offsetWidth,window.innerWidth-menu.offsetWidth-8))+'px';
@@ -186,7 +190,7 @@ function fileAction(action,file,anchor){
     setSelecting(true);return;
   }
   if(action==='download'){download(file);return;}
-  const fn={preview,attach:()=>attach(file.id),delete:removeFile,rename,move}[action];
+  const fn={preview,share:shareFile,attach:()=>attach(file.id),delete:removeFile,rename,move}[action];
   if(fn)Promise.resolve(fn(file)).catch(e=>toast(errorText(e),true));
 }
 function settingsTab(tab,focus=false){
@@ -308,7 +312,7 @@ async function reconcileRecovery(){
         else throw error;
       }
     }
-    if(imported){await refresh();toast(`Đã tự nhận ${imported} tệp/thư mục MiniShare từ MEGA.`);}
+    if(imported){await refresh();toast(`Đã tự nhận ${imported} tệp/thư mục MyShare từ MEGA.`);}
     if(found.legacy)toast(`${found.legacy} file từ bản thử cũ chưa có metadata khôi phục. Mở bản local đã cập nhật một lần để bổ sung; không cần upload lại.`,true);
     if(backupFailed||conflicts)toast(`Metadata khôi phục chưa hoàn tất: ${backupFailed} bản chưa lưu, ${conflicts} mục xung đột/không hợp lệ. Không tự ghi đè.`,true);
   }finally{if(epoch===state.epoch)state.recovering=false;}
@@ -325,9 +329,9 @@ async function unlock(token){
   const adopted=await adoptDeletingTasks();
   let storageError=false;
   try{await provider.connect(mega);state.quota=await provider.quota();}
-  catch{storageError=true;toast('Đã mở MiniShare; kết nối MEGA chưa sẵn sàng. Chat vẫn dùng được.',true);}
+  catch{storageError=true;toast('Đã mở MyShare; kết nối MEGA chưa sẵn sàng. Chat vẫn dùng được.',true);}
   if(epoch!==state.epoch){provider.clear();return;}
-  if(!storageError)await reconcileRecovery().catch(()=>toast('Đã mở MiniShare; chưa đối soát xong metadata trên MEGA. Bấm Làm mới để thử lại.',true));
+  if(!storageError)await reconcileRecovery().catch(()=>toast('Đã mở MyShare; chưa đối soát xong metadata trên MEGA. Bấm Làm mới để thử lại.',true));
   if(epoch!==state.epoch){provider.clear();return;}
   sessionStorage.setItem(SESSION,token);
   $('auth-modal').hidden=true;$('app-shell').hidden=false;$('app-shell').inert=false;$('mobile-nav').hidden=false;
@@ -336,6 +340,8 @@ async function unlock(token){
   $('mega-info').textContent=storageError?'MEGA chưa kết nối. Kiểm tra mạng hoặc liên kết lại.':'Đã liên kết MEGA; không cần đăng nhập MEGA khi sử dụng hằng ngày.';
   renderFiles();renderChat();renderTasks();showPage(state.page);
   if(adopted)toast(`${adopted} tệp xóa dở dang; bấm “Tiếp tục xóa” trong tác vụ chờ để hoàn tất.`,true);
+  if(state.quickUnlock)await state.quickUnlock.refresh().catch(()=>{});
+  state.sharing?.receive();
   if(native){
     $('auth-title').textContent='Desktop';$('choose-download-folder').hidden=false;
     $('desktop-window-card').hidden=false;$('desktop-note-card').hidden=false;
@@ -348,6 +354,7 @@ async function unlock(token){
 async function lock(revoke=true){
   const token=state.token,backend=state.api;
   ++state.epoch;state.stop=true;state.provider?.clear();state.provider=null;state.token='';
+  state.sharing?.clear();
   state.files=[];state.messages=[];state.journal=[];state.cache=null;state.loaded=false;state.queue=[];
   state.quota=null;state.cursor=0;state.folder=null;state.selected.clear();state.recovering=false;
   state.refreshing=false;state.refreshTask=null;state.retrying=false;state.activeUpload=null;state.transferring=false;
@@ -363,6 +370,7 @@ async function lock(revoke=true){
     $('auth-submit').disabled=true;
     try{
       if(state.clearBiometric)await state.clearBiometric(token).catch(()=>{});
+      if(state.quickUnlock)await state.quickUnlock.clear().catch(()=>{});
       if(native)await invoke('forget_device',{backend}).catch(()=>{});
       if(token)await api('/v1/auth/logout',{method:'POST',body:{},token}).catch(()=>{});
     }finally{$('auth-submit').disabled=false;}
@@ -374,11 +382,7 @@ $('auth-form').onsubmit=async event=>{
   try{
     const result=await api('/v1/web/login',{method:'POST',body:{password},token:''});
     await unlock(result.access_token);
-    if(native){
-      const credential=await api('/v1/auth/enroll',{method:'POST',body:{label:'MiniShare Desktop'}});
-      await invoke('save_device',{backend:state.api,token:credential.device_token});
-      state.token=credential.device_token;sessionStorage.removeItem(SESSION);
-    }
+    // Remembering this device is now an explicit Settings opt-in.
   }catch(error){$('auth-error').textContent=errorText(error);$('auth-error').hidden=false;}
   finally{$('auth-submit').disabled=false;}
 };
@@ -396,6 +400,7 @@ async function commitTask(task){
   await api('/v1/files/commit',{method:'POST',body:record});
   if(task.attach)await api('/v1/messages',{method:'POST',body:{id:task.message_id,text:null,file_id:task.id}});
   task.status='done';await saveJournal();
+  if(task.shared_id)await state.sharing?.forget(task.shared_id);
   if(native&&task.source_id)await invoke('source_forget',{id:task.source_id}).catch(()=>{});
 }
 async function runUploads(){
@@ -415,6 +420,7 @@ async function runUploads(){
         transferProgress(task.name,{phase:'Đang xác nhận metadata',bytes:task.size,total:task.size,speed:0});
         await commitTask(task);toast(`Đã tải lên: ${task.name}`);await refresh();
       }catch(error){
+        if(task.shared_id){await state.sharing?.forget(task.shared_id);delete task.shared_id;}
         task.status=task.node_handle?'pending_metadata':'needs_source_or_reconciliation';
         if(epoch===state.epoch)await saveJournal().catch(()=>{});
         toast(errorText(error),true);
@@ -424,9 +430,9 @@ async function runUploads(){
   }finally{await foreground(false);state.transferring=false;$('progress-box').hidden=true;renderTasks();}
 }
 async function enqueue(files,attach=false,retryId=null){
-  if(state.updating)throw safeError('Đang cập nhật MiniShare. Chờ hoàn tất trước khi thêm tệp.');
-  if(!state.token)throw safeError('Mở khóa MiniShare trước.');
-  const accepted=[];
+  if(state.updating)throw safeError('Đang cập nhật MyShare. Chờ hoàn tất trước khi thêm tệp.');
+  if(!state.token)throw safeError('Mở khóa MyShare trước.');
+  const accepted=[],shared=[];
   for(const file of files){
     if(!file.size){toast('Bỏ qua file rỗng hoặc không đọc được.',true);continue;}
     if(file.size>MAX_FILE_BYTES){toast(`Tệp vượt giới hạn 5 GB: ${file.name}. Không thêm vào hàng đợi.`,true);continue;}
@@ -440,10 +446,12 @@ async function enqueue(files,attach=false,retryId=null){
     if(state.queue.some(q=>q.task.id===old?.id))continue;
     const task=old||{id:crypto.randomUUID(),account_id:state.provider.account,root_handle:state.provider.rootHandle,
       parent_handle:state.provider.rootHandle,parent_id:state.folder,name:file.name,size:file.size,mime:file.type||'application/octet-stream',
-      attach,message_id:crypto.randomUUID(),status:'queued',source_id:file.source_id};
+      attach,message_id:crypto.randomUUID(),status:'queued',source_id:file.source_id,shared_id:file.shared_id};
+    if(file.shared_id){task.shared_id=file.shared_id;shared.push(file.shared_id);}
     if(!old)state.journal.push(task);state.queue.push({file,task});retryId=null;
   }
   await saveJournal();runUploads().catch(e=>toast(errorText(e),true));
+  return shared;
 }
 async function chooseFiles(attach=false){
   if(native){
@@ -528,7 +536,7 @@ async function makeSink(file,picker){
         for(let n=0;n<bytes.length;n+=32768)raw+=String.fromCharCode(...bytes.subarray(n,n+32768));
         await mobileCall('write',{id,data:btoa(raw)});
       }
-    },close:async()=>{await mobileCall('finish',{id});toast('Đã lưu vào Downloads/MiniShare');},
+    },close:async()=>{await mobileCall('finish',{id});toast('Đã lưu vào Downloads/MyShare');},
     abort:()=>mobileCall('abort',{id})};
   }
   if(picker){const writable=await (await picker).createWritable();return {write:c=>writable.write(c),close:()=>writable.close(),abort:()=>writable.abort()};}
@@ -551,6 +559,29 @@ function download(file){
     await state.provider.download(file,sink,p=>transferProgress(file.name,p));
     toast('Đã tải và kiểm SHA-256: '+file.name);
   })().catch(e=>toast(errorText(e),true)).finally(async()=>{await foreground(false);state.transferring=false;$('progress-box').hidden=true;});
+}
+async function shareFile(file){
+  if(!mobile||!state.sharing)throw safeError('Chia sẻ tệp hiện dành cho Android.');
+  if(!state.token||!isReady(file)||file.is_folder)throw safeError('Mở khóa và chọn tệp đã sẵn sàng.');
+  if(state.transferring||state.queue.length||state.updating)throw safeError('Chờ hàng đợi truyền tệp hoàn tất trước khi chia sẻ.');
+  state.transferring=true;const epoch=state.epoch,provider=state.provider;
+  let sink;
+  try{
+    await foreground(true);
+    toast('Đang tải và kiểm tra tệp trước khi mở bảng chia sẻ…');
+    try{sink=await state.sharing.sink(file);}
+    catch{throw safeError('Không tạo được tệp chia sẻ tạm. Kiểm tra dung lượng trống trên điện thoại rồi thử lại.');}
+    if(epoch!==state.epoch)throw safeError('Phiên đã thay đổi.');
+    // MegaProvider only closes the sink after verifying the whole-file digest.
+    await provider.download(file,sink,p=>transferProgress(file.name,p));
+  }catch(error){await sink?.abort().catch(()=>{});throw error;}
+  finally{
+    await foreground(false);
+    if(epoch===state.epoch){
+      state.transferring=false;$('progress-box').hidden=true;
+      if(state.queue.length)runUploads().catch(e=>toast(errorText(e),true));
+    }
+  }
 }
 async function downloadSelected(){
   if(state.transferring)throw safeError('Chờ tác vụ hiện tại.');
@@ -620,8 +651,11 @@ async function removeFile(file){
     await refresh().catch(()=>{});
   }finally{state.transferring=false;if(state.queue.length)runUploads().catch(e=>toast(errorText(e),true));}
 }
-function confirmDelete(text){
+function confirmDelete(text,{title='Xác nhận xóa',label='Xóa',danger=true,glyph='trash'}={}){
   if(state.cancelConfirmation)return Promise.resolve(false);
+  $('confirm-title').textContent=title;
+  $('confirm-yes').textContent=label;$('confirm-yes').className='button '+(danger?'danger':'primary');
+  $('confirm-icon-use').setAttribute('href',`#i-${glyph}`);
   $('confirm-text').textContent=text;$('confirm-modal').hidden=false;
   $('confirm-cancel').focus();
   return new Promise(resolve=>{
@@ -756,7 +790,7 @@ $('message-input').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefau
 $('preview-close').onclick=closePreview;$('disconnect').onclick=()=>lock().catch(e=>toast(errorText(e),true));
 $('close-to-tray').onchange=async event=>{
   const enabled=event.target.checked;
-  try{await invoke('set_close_to_tray',{enabled});toast(enabled?'Đã bật thu xuống khay khi đóng.':'Đã tắt; bấm X sẽ thoát MiniShare.');}
+  try{await invoke('set_close_to_tray',{enabled});toast(enabled?'Đã bật thu xuống khay khi đóng.':'Đã tắt; bấm X sẽ thoát MyShare.');}
   catch(error){event.target.checked=!enabled;toast(errorText(error),true);}
 };
 $('save-note').onclick=async()=>{
@@ -836,13 +870,43 @@ async function start(){
     native=platform==='desktop';mobile=platform==='mobile';
     if(native)$('auth-title').textContent='Desktop';
   }
+  if(native||mobile){
+    sessionStorage.removeItem(SESSION);
+    state.quickUnlock=await initQuickUnlock({
+      load:()=>mobile?mobileCall('deviceLoad'):invoke('load_device'),
+      save:credential=>mobile?mobileCall('deviceSave',credential):invoke('save_device',credential),
+      forget:()=>mobile?mobileCall('deviceForget'):invoke('forget_device',{backend:state.api}),
+      status:async()=>mobile?await mobileCall('deviceStatus'):{enabled:Boolean((await invoke('load_device')).token)},
+      api,backend:()=>state.api,session:()=>state.token,unlock,lock,
+      useDevice:token=>{
+        state.token=token;
+        if(mobile)sessionStorage.setItem(SESSION,token);else sessionStorage.removeItem(SESSION);
+      },
+      isBusy:()=>state.transferring||state.queue.length>0||state.updating,
+      confirm:text=>confirmDelete(text,{title:'Tự mở không xác thực',label:'Bật tự mở',glyph:'lock'}),notify:toast,
+      biometricEnabled:async()=>{
+        if(!mobile)return false;
+        const status=await mobileCall('biometricStatus');
+        return state.biometrics?.working||Boolean(status.enabled);
+      }
+    }).catch(()=>null);
+  }
   if(mobile){
     document.body.classList.add('native-mobile');
-    $('download-folder').textContent='Downloads / MiniShare';
+    state.sharing=initSharing({call:mobileCall,ready:()=>Boolean(state.token&&state.provider?.account&&!state.updating&&!state.cancelConfirmation),
+      epoch:()=>state.epoch,confirm:text=>confirmDelete(text,{title:'Nhận tệp chia sẻ',label:'Thêm vào hàng đợi',danger:false,glyph:'upload'}),
+      enqueue:files=>enqueue(files,false),notify:toast,
+      onError:()=>toast('Chưa nhận được tệp chia sẻ. Kiểm tra quyền truy cập hoặc lưu tệp vào máy rồi thử lại.',true)});
+    window.addEventListener('minishare-share',()=>state.sharing.receive());
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)state.sharing.receive();});
+    $('download-folder').textContent='Downloads / MyShare';
     sessionStorage.removeItem(SESSION);
     const biometrics=await initBiometrics({call:mobileCall,api,backend:()=>state.api,session:()=>state.token,unlock,lock,
+      canEnable:()=>!state.quickUnlock?.enabled&&!state.quickUnlock?.working,
       isBusy:()=>state.transferring||state.queue.length>0,notify:toast}).catch(()=>null);
     state.clearBiometric=biometrics?.clear;
+    state.biometrics=biometrics;
+    if(await state.quickUnlock?.autoLogin())return;
     await biometrics?.autoLogin();
     if(state.token)return;
   }
@@ -850,7 +914,10 @@ async function start(){
     let credential=await invoke('load_device').catch(()=>null);
     if(credential)credential=await migrateLegacyDevice(credential);
     if(credential?.backend){state.api=credential.backend;localStorage.setItem('minishare.mega.api',state.api);}
-    if(credential?.token){try{await unlock(credential.token);return;}catch{await lock(false);}}
+    if(credential?.token){
+      if(state.quickUnlock){if(await state.quickUnlock.autoLogin())return;}
+      else{try{await unlock(credential.token);return;}catch{await lock(false);}}
+    }
   }
   try{
     const setup=await api('/v1/setup/status',{token:''});$('setup-hint').hidden=setup.configured;

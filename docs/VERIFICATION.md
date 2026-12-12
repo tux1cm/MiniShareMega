@@ -59,6 +59,16 @@ transfer, not local backend equivalence.
 
 ## Implemented, not yet accepted live
 
+### MyShare 0.2.6 preparation (2026-12-12)
+
+- Product display branding changed to MyShare; legacy app ID, credential/cache
+  namespaces and update asset names remain for in-place upgrade compatibility.
+- Android incoming/outgoing file sharing and Android/Windows explicit no-prompt
+  opening implemented. 88 Web and 14 backend tests passed.
+- Android Kotlin compilation and merged SEND/SEND_MULTIPLE manifest checks passed.
+  No Android device is attached; real share/Keystore/chooser acceptance is pending.
+- See `RELEASE-026.md` for constraints and build/publication state.
+
 ### 0.2.5 pre-publication checks (2026-12-12)
 
 - Latest Web checks: 76 passed; backend: 14 passed.

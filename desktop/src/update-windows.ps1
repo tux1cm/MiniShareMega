@@ -26,7 +26,7 @@ try {
         try {[IO.File]::Replace($localBackup,$Target,$null)}catch{}
     }
     Add-Type -AssemblyName System.Windows.Forms
-    [System.Windows.Forms.MessageBox]::Show('MiniShare update failed. The previous version was kept. Check write permissions and try again.','MiniShare Update') | Out-Null
+    [System.Windows.Forms.MessageBox]::Show('MyShare update failed. The previous version was kept. Check write permissions and try again.','MyShare Update') | Out-Null
 } finally {
     Remove-Item -LiteralPath $Ready -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $replacement -Force -ErrorAction SilentlyContinue

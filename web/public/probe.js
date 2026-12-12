@@ -197,7 +197,7 @@ $('bind-root').addEventListener('click', () => exclusive(async () => {
 $('create-root').addEventListener('click', () => {
   if (!confirm('Tạo một thư mục thử mới trong MEGA thật? Không thay đổi hoặc xóa file cũ.')) return;
   exclusive(async () => {
-    const folder = await state.storage.root.mkdir(`MiniShare-Rust-PoC-${crypto.randomUUID()}`);
+    const folder = await state.storage.root.mkdir(`MyShare-Rust-PoC-${crypto.randomUUID()}`);
     bindRoot(folder.nodeId); renderFiles();
     log('Đã tạo thư mục thử nghiệm trong MEGA.', 'OBSERVED');
   });

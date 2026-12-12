@@ -1,8 +1,12 @@
-# MiniShareMega
+# MyShare
 
-Backend **JS/TS trên Neon Functions (Node 24)** + Web dùng bố cục MiniShare Neon +
+Backend **JS/TS trên Neon Functions (Node 24)** + Web mang thương hiệu MyShare +
 Desktop **Rust/Tauri**; Android/APK có bản ARM64 ký thử nghiệm.
 **Không migration dữ liệu; không sửa hai dự án Neon/Google.**
+
+MyShare là tên mới của MiniShare. ID Android `com.minishare.mega`, repository,
+kho credential/cache và tên gói cập nhật `MiniShareMega.exe/.apk` giữ nguyên để
+không mất dữ liệu, đăng nhập hoặc khả năng cập nhật từ các bản đã cài.
 
 ## Kiến trúc đã chốt
 
@@ -56,8 +60,8 @@ của Web. Không có Render, VPS hoặc file proxy.
 | Nền tảng | Mở ứng dụng |
 |---|---|
 | Desktop | Cấu hình lần đầu; sau đó tự lấy device credential từ Windows Credential Manager |
-| Web | Nhập mật khẩu MiniShare; F5 giữ phiên, tab mới cần mở khóa |
-| Android | Nhập mật khẩu MiniShare, không cần nhập tài khoản MEGA mỗi lần |
+| Web | Nhập mật khẩu MyShare; F5 giữ phiên, tab mới cần mở khóa |
+| Android | Mật khẩu MyShare, sinh trắc học hoặc tự mở trên thiết bị tin cậy |
 
 Chủ ứng dụng liên kết MEGA một lần ở `setup.html`. Backend mã hóa session/key, không ghi vào source,
 GitHub Pages hoặc log. Sau mở khóa, client nhận grant ở runtime để truyền file trực tiếp.
@@ -84,9 +88,9 @@ Không tự mở trình duyệt ngoài.
 
 Lần đầu:
 1. Trang khóa hiện liên kết cấu hình. Chủ mở `http://localhost:8788/setup.html`.
-2. Chọn mật khẩu MiniShare ít nhất 6 ký tự, tự nhập MEGA email/password/2FA trong giao diện.
+2. Chọn mật khẩu MyShare ít nhất 6 ký tự, tự nhập MEGA email/password/2FA trong giao diện.
 3. Chọn folder thử có sẵn hoặc duyệt tạo folder mới. Không import file cũ.
-4. Sau cấu hình, chỉ dùng mật khẩu MiniShare trên Web/Android.
+4. Sau cấu hình, dùng mật khẩu MyShare; Mobile/Desktop có tùy chọn tự mở không hỏi xác thực.
 
 Mặc định dữ liệu local ở `%LOCALAPPDATA%/MiniShareMega/backend`.
 Master key nằm trong Windows Credential Manager. Catalog, Chat, vault và event payload trong DB
@@ -105,7 +109,7 @@ Master key nằm trong Windows Credential Manager. Catalog, Chat, vault và even
   chưa có service nghe trên port đó.
 - Desktop settings có chọn thư mục download, device enrollment, queue nguồn file mã hóa,
   single-instance, ghi chú lưu trên máy và tùy chọn “Thu xuống khay khi bấm X”.
-  Menu tray có “Mở MiniShare” và “Thoát hoàn toàn”; địa chỉ backend không hiện trong UI.
+  Menu tray có “Mở MyShare” và “Thoát hoàn toàn”; địa chỉ backend không hiện trong UI.
 - Logo mới “Route M” dùng chung Web/Desktop; nguồn vector ở `design/minishare-logo.svg`,
   Web xuất PNG 512 px + ICO nhiều kích thước, Desktop nhúng cùng ICO.
 - File download được kiểm hash trước công bố, `.part` không ghi đè file đích có sẵn.
@@ -129,7 +133,7 @@ App ID mới: `com.minishare.mega`, không cài đè Neon/Google.
 Bản Android dùng **cùng backend HTTPS** như Desktop/Web; endpoint nằm trong cấu hình build, không hiện địa chỉ ở màn hình khóa.
 Android không chạy server/database riêng, không ghi nhớ quyền mở tự động như Desktop.
 
-Plugin Android dùng MediaStore `Downloads/MiniShare`, file `IS_PENDING` đến khi hash hợp lệ,
+Plugin Android dùng MediaStore `Downloads/MyShare`, file `IS_PENDING` đến khi hash hợp lệ,
 ghi chunk trên executor, không gom toàn bộ file vào RAM. Foreground service có notification khi truyền.
 **Engine transfer vẫn thuộc WebView:** chưa phải WorkManager/native durable background engine;
 chưa bảo đảm truyền tiếp khi Android đình chỉ WebView, Force Stop hoặc hạn chế pin OEM.
@@ -161,7 +165,7 @@ JSON cap 16 KiB và exact-origin CORS. Không có route proxy binary hoặc publ
 
 ### Tự nhận lại file khi liên kết MEGA
 
-- File MiniShare mới có metadata khôi phục trong **thuộc tính node được MEGA mã hóa**:
+- File MyShare mới có metadata khôi phục trong **thuộc tính node được MEGA mã hóa**:
   UUID, tên gốc, thư mục logic, MIME, kích thước và SHA-256. Không chứa Chat/session/key.
 - Khi mở khóa hoặc bấm Làm mới, client tự nhận các record còn thiếu vào backend đang dùng.
   Không upload lại nội dung, không tải toàn bộ file để lập danh sách.
@@ -169,8 +173,8 @@ JSON cap 16 KiB và exact-origin CORS. Không có route proxy binary hoặc publ
   không vượt tombstone/delete-intent hay tự chọn khi UUID trùng.
 - File của bản thử trước khi có metadata này cần mở **bản local của dự án mới** đã cập nhật
   một lần để bổ sung thuộc tính. Không đọc/migration hai dự án Neon/Google cũ.
-- Chỉ nhận file MiniShare có metadata hợp lệ trong đúng thư mục đã liên kết; không tự nhập
-  mọi file ngoài MiniShare trong tài khoản. Chat vẫn ở database, không khôi phục từ MEGA.
+- Chỉ nhận file MyShare có metadata hợp lệ trong đúng thư mục đã liên kết; không tự nhập
+  mọi file ngoài MyShare trong tài khoản. Chat vẫn ở database, không khôi phục từ MEGA.
 - Khôi phục danh sách chưa phải kiểm chứng lại toàn bộ bytes; download vẫn kiểm SHA-256.
 
 `web/public/storage.js` độc lập UI/SQL. Adapter MEGAJS 1.3.10 **không chính thức**.

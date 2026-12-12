@@ -32,8 +32,8 @@ try {
     }
     $stringsPath='gen\android\app\src\main\res\values\strings.xml'
     $strings=Get-Content -LiteralPath $stringsPath -Raw
-    $strings=$strings -replace '<string name="app_name">.*?</string>','<string name="app_name">"MiniShare"</string>'
-    $strings=$strings -replace '<string name="main_activity_title">.*?</string>','<string name="main_activity_title">"MiniShare"</string>'
+    $strings=$strings -replace '<string name="app_name">.*?</string>','<string name="app_name">"MyShare"</string>'
+    $strings=$strings -replace '<string name="main_activity_title">.*?</string>','<string name="main_activity_title">"MyShare"</string>'
     Set-Content -LiteralPath $stringsPath -Value $strings -NoNewline
     $iconSource=Join-Path (Split-Path $PSScriptRoot -Parent) 'design\minishare-logo.svg'
     $iconTemp=Join-Path ([System.IO.Path]::GetTempPath()) ('minishare-android-icons-'+[guid]::NewGuid().ToString('N'))

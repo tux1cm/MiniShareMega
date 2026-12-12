@@ -7,12 +7,12 @@ const $=id=>document.getElementById(id);
 const api=localStorage.getItem('minishare.mega.api')||API_BASE;
 const status=await fetch(api+'/v1/setup/status',{credentials:'omit',cache:'no-store'}).then(r=>r.json()).catch(()=>null);
 if(!status){$('status').textContent='Không kết nối được backend Rust.';$('submit').disabled=true;}
-else if(status.configured){$('status').textContent='Đã cấu hình. Dùng màn hình mật khẩu MiniShare; không ghi đè cấu hình cũ.';$('submit').disabled=true;}
+else if(status.configured){$('status').textContent='Đã cấu hình. Dùng màn hình mật khẩu MyShare; không ghi đè cấu hình cũ.';$('submit').disabled=true;}
 else $('status').textContent=`Backend ${status.mode}. Chưa dùng Neon nếu đang ở local-sqlite.`;
 $('setup-form').addEventListener('submit',async event=>{
   event.preventDefault();
   const appPassword=$('app-password').value;
-  if([...appPassword].length<6){$('status').textContent='Mật khẩu MiniShare ít nhất 6 ký tự.';return;}
+  if([...appPassword].length<6){$('status').textContent='Mật khẩu MyShare ít nhất 6 ký tự.';return;}
   const password=$('mega-password').value,email=$('email').value.trim(),mfa=$('mfa').value.trim();
   $('mega-password').value='';$('mfa').value='';$('app-password').value='';$('submit').disabled=true;
   let storage,stage='login';
@@ -29,8 +29,8 @@ $('setup-form').addEventListener('submit',async event=>{
     await loadDriveTree(storage);
     let root=$('root').value.trim();
     if(!root) {
-      if(!confirm('Tạo một thư mục MiniShare mới trong MEGA? Không nhập hoặc thay đổi file cũ.'))return;
-      root=(await storage.root.mkdir('MiniShare-'+crypto.randomUUID())).nodeId;
+      if(!confirm('Tạo một thư mục MyShare mới trong MEGA? Không nhập hoặc thay đổi file cũ.'))return;
+      root=(await storage.root.mkdir('MyShare-'+crypto.randomUUID())).nodeId;
     }
     if(!storage.files[root]){
       // Refresh once in case the folder was just created in the MEGA website.
@@ -50,7 +50,7 @@ $('setup-form').addEventListener('submit',async event=>{
         ?'Đăng nhập MEGA thành công nhưng mã thư mục sai chữ hoa/thường. Chép chính xác mã sau /fm/ trên URL thư mục.'
         :'Đăng nhập MEGA thành công nhưng không tìm thấy thư mục này trong tài khoản. Kiểm tra đúng tài khoản và chép lại mã sau /fm/ trên URL thư mục.');
     }
-    if(!node.directory)throw safeError('Mã đã nhập là file, không phải thư mục. Hãy chọn thư mục riêng cho MiniShare.');
+    if(!node.directory)throw safeError('Mã đã nhập là file, không phải thư mục. Hãy chọn thư mục riêng cho MyShare.');
     if(node===storage.root||ancestor!==storage.root)throw safeError('Hãy chọn thư mục riêng trong Cloud Drive, không chọn thư mục gốc, thùng rác hoặc thư mục được chia sẻ.');
     stage='save';
     $('status').textContent='Đang lưu cấu hình bảo mật vào backend…';

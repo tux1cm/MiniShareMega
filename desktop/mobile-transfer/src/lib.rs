@@ -15,7 +15,9 @@ pub async fn install_update<R:Runtime>(app:tauri::AppHandle<R>,path:String)->Res
 }
 #[tauri::command]
 async fn call<R:Runtime>(app:tauri::AppHandle<R>,op:String,payload:Value)->Result<Value,String>{
-    if !["begin","write","finish","abort","start","stop","biometricStatus","biometricSave","biometricUnlock","biometricForget"].contains(&op.as_str()){
+    if !["begin","write","finish","abort","start","stop","biometricStatus","biometricSave","biometricUnlock","biometricForget",
+        "incomingTake","incomingRead","incomingForget","shareClear","shareBegin","shareWrite","shareFinish","shareAbort",
+        "deviceStatus","deviceSave","deviceLoad","deviceForget"].contains(&op.as_str()){
         return Err("Unsupported transfer operation".into())
     }
     #[cfg(target_os="android")]

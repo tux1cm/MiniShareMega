@@ -11,7 +11,7 @@ if(window.__TAURI__?.core?.invoke){
 const response=await fetch(api+'/v1/storage/session',{headers:{Authorization:`Bearer ${token||''}`},credentials:'omit',cache:'no-store'});
 const binding=response.ok?(await response.json()).mega:null;
 $('submit').disabled=!binding;
-$('status').textContent=binding?'Chỉ chấp nhận cùng tài khoản và folder đã cấu hình.':'Cần mở khóa MiniShare trước.';
+$('status').textContent=binding?'Chỉ chấp nhận cùng tài khoản và folder đã cấu hình.':'Cần mở khóa MyShare trước.';
 $('form').onsubmit=async event=>{
   event.preventDefault();if(!binding)return;
   const email=$('email').value.trim(),password=$('password').value,mfa=$('mfa').value.trim();

@@ -1,6 +1,6 @@
 {
-  "name": "MiniShare MEGA",
-  "short_name": "MiniShare",
+  "name": "MyShare",
+  "short_name": "MyShare",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

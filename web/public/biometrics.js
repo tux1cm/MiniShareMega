@@ -1,5 +1,5 @@
 // Android authenticates/decrypts in Keystore. JS never persists biometric tokens.
-export async function initBiometrics({call,api,backend,session,unlock,lock,isBusy,notify}){
+export async function initBiometrics({call,api,backend,session,unlock,lock,isBusy,notify,canEnable=()=>true}){
   const $=id=>document.getElementById(id);
   let working=false;
   async function refresh(){
@@ -26,11 +26,12 @@ export async function initBiometrics({call,api,backend,session,unlock,lock,isBus
   }
   $('enable-biometric').onclick=async()=>{
     if(working)return;
+    if(!canEnable()){notify('Tắt tự mở không xác thực trước khi bật sinh trắc học.',true);return;}
     if(isBusy()){notify('Chờ tác vụ hiện tại hoàn tất.',true);return;}
     working=true;$('enable-biometric').disabled=true;
     let issued='';const originalSession=session();
     try{
-      const credential=await api('/v1/auth/enroll',{method:'POST',body:{label:'MiniShare Android · Sinh trắc học'}});
+      const credential=await api('/v1/auth/enroll',{method:'POST',body:{label:'MyShare Android · Sinh trắc học'}});
       issued=credential.device_token;
       if(session()!==originalSession)throw new Error('Session changed');
       await call('biometricSave',{backend:backend(),token:issued});
@@ -52,7 +53,7 @@ export async function initBiometrics({call,api,backend,session,unlock,lock,isBus
       finally{credential.token='';}
     }catch{
       await lock(false);
-      $('auth-error').textContent='Chưa mở khóa được bằng sinh trắc học. Thử lại hoặc dùng mật khẩu MiniShare.';
+      $('auth-error').textContent='Chưa mở khóa được bằng sinh trắc học. Thử lại hoặc dùng mật khẩu MyShare.';
       $('auth-error').hidden=false;
     }finally{working=false;$('biometric-login').disabled=false;$('auth-submit').disabled=false;}
   };
@@ -67,7 +68,7 @@ export async function initBiometrics({call,api,backend,session,unlock,lock,isBus
   };
   const initial=await refresh();
   let autoAttempted=false;
-  return {clear,autoLogin:async()=>{
+  return {clear,get working(){return working;},autoLogin:async()=>{
     if(autoAttempted)return;
     autoAttempted=true;
     if(initial.enabled&&initial.supported)await $('biometric-login').onclick();

@@ -1,13 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "MiniShareMega",
-  "version": "0.2.5",
+  "productName": "MyShare",
+  "version": "0.2.6",
   "identifier": "com.minishare.mega",
   "build": { "frontendDist": "../web/public" },
   "app": {
     "withGlobalTauri": true,
     "windows": [
-      { "label": "main", "title": "MiniShare", "width": 1150, "height": 780, "minWidth": 700, "minHeight": 520, "dragDropEnabled": false }
+      { "label": "main", "title": "MyShare", "width": 1150, "height": 780, "minWidth": 700, "minHeight": 520, "dragDropEnabled": false }
     ],
     "security": { "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost 'self' http://localhost:8788 http://127.0.0.1:8788 http://localhost:8789 http://127.0.0.1:8789 https:; img-src 'self' blob: data:; media-src blob:; frame-src blob:; object-src 'none'; base-uri 'none'" }
   },

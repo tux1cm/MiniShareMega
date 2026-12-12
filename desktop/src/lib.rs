@@ -498,12 +498,12 @@ pub fn run() {
                         menu::{Menu, MenuItem},
                         tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
                     };
-                    let show = MenuItem::with_id(app, "show", "Mở MiniShare", true, None::<&str>)?;
+                    let show = MenuItem::with_id(app, "show", "Mở MyShare", true, None::<&str>)?;
                     let exit =
                         MenuItem::with_id(app, "exit", "Thoát hoàn toàn", true, None::<&str>)?;
                     let menu = Menu::with_items(app, &[&show, &exit])?;
                     let mut tray = TrayIconBuilder::new()
-                        .tooltip("MiniShare")
+                        .tooltip("MyShare")
                         .menu(&menu)
                         .on_menu_event(|app, event| match event.id().as_ref() {
                             "show" => {
@@ -593,7 +593,7 @@ pub fn run() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("MiniShare Desktop initialization failed");
+        .expect("MyShare Desktop initialization failed");
 }
 
 async fn axum_serve(

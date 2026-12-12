@@ -34,6 +34,21 @@ import java.security.MessageDigest
 @TauriPlugin
 class MiniTransferPlugin(private val activity:Activity):Plugin(activity) {
     private val biometrics by lazy { BiometricLogin(activity) }
+    private val sharing by lazy { FileSharing(activity) }
+    private val deviceLogin by lazy { DeviceLogin(activity) }
+    @Command fun deviceStatus(invoke:Invoke){deviceLogin.status(invoke)}
+    @Command fun deviceSave(invoke:Invoke){deviceLogin.save(invoke)}
+    @Command fun deviceLoad(invoke:Invoke){deviceLogin.load(invoke)}
+    @Command fun deviceForget(invoke:Invoke){deviceLogin.forget(invoke)}
+    override fun onNewIntent(intent:Intent){sharing.receive(intent)}
+    @Command fun incomingTake(invoke:Invoke){sharing.take(invoke)}
+    @Command fun incomingRead(invoke:Invoke){sharing.read(invoke)}
+    @Command fun incomingForget(invoke:Invoke){sharing.forget(invoke)}
+    @Command fun shareClear(invoke:Invoke){sharing.clear(invoke)}
+    @Command fun shareBegin(invoke:Invoke){sharing.begin(invoke)}
+    @Command fun shareWrite(invoke:Invoke){sharing.write(invoke)}
+    @Command fun shareFinish(invoke:Invoke){sharing.finish(invoke)}
+    @Command fun shareAbort(invoke:Invoke){sharing.abort(invoke)}
     @Command fun biometricStatus(invoke:Invoke){biometrics.status(invoke)}
     @Command fun biometricSave(invoke:Invoke){biometrics.authenticate(invoke,true)}
     @Command fun biometricUnlock(invoke:Invoke){biometrics.authenticate(invoke,false)}
@@ -76,6 +91,7 @@ class MiniTransferPlugin(private val activity:Activity):Plugin(activity) {
         if(start) ContextCompat.startForegroundService(activity,intent) else activity.stopService(intent)
     }
     override fun load(webView:WebView) {
+        sharing.load(webView)
         // Only remove unpublished rows explicitly created/tracked by this app.
         // Never scan or delete global Downloads, other applications, or published files.
         executor.execute {
@@ -105,7 +121,7 @@ class MiniTransferPlugin(private val activity:Activity):Plugin(activity) {
                 val values=ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME,name)
                     put(MediaStore.Downloads.MIME_TYPE,args.mime)
-                    put(MediaStore.Downloads.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/MiniShare")
+                    put(MediaStore.Downloads.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/MyShare")
                     put(MediaStore.Downloads.IS_PENDING,1)
                 }
                 val uri=activity.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values)?:throw Exception()

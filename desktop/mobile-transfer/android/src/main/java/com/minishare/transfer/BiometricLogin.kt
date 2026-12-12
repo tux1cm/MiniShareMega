@@ -51,7 +51,7 @@ class BiometricLogin(private val activity:Activity) {
         fun reject(){
             if(completed.compareAndSet(false,true)){
                 busy.set(false)
-                invoke.reject("Biometric authentication was cancelled or unavailable. Use your MiniShare password.")
+                invoke.reject("Biometric authentication was cancelled or unavailable. Use your MyShare password.")
             }
         }
         activity.runOnUiThread {
@@ -76,7 +76,7 @@ class BiometricLogin(private val activity:Activity) {
                     val key=store().getKey(alias,null) as SecretKey
                     cipher.init(Cipher.DECRYPT_MODE,key,GCMParameterSpec(128,Base64.decode(prefs.getString("iv",""),Base64.NO_WRAP)))
                 }
-                val builder=BiometricPrompt.Builder(activity).setTitle(if(save)"Bật sinh trắc học MiniShare" else "Mở khóa MiniShare")
+                val builder=BiometricPrompt.Builder(activity).setTitle(if(save)"Bật sinh trắc học MyShare" else "Mở khóa MyShare")
                     .setSubtitle("Xác thực bằng vân tay hoặc khuôn mặt an toàn của thiết bị")
                     .setConfirmationRequired(true)
                     .setNegativeButton("Dùng mật khẩu",activity.mainExecutor){_,_->args.token="";reject()}
